@@ -40,7 +40,7 @@ const TOOLS = [
   {
     name: "get_next_race",
     title: "Get the next race",
-    description: "The next race: distance, ground, weather, twist, when entries close (null until the first horse enters and starts the clock), who's entered, and the rules for a build. With the token it also shows the linked player's own three trait cards (every player is dealt a different hand, and one card is a prop the horse carries) and any streak: a horse that finishes top three in a trophy race keeps all its cards for the next race and adds a new one, until it finishes fourth or worse.",
+    description: "The next race: distance, ground, weather, twist, when entries close (null until the first horse enters and starts the clock), who's entered, and the rules for a build. With the token it also shows the linked player's own three trait cards (every player is dealt a different hand, and one card is a prop the horse carries) and any streak: a horse that finishes top three keeps all its cards for the next race and adds a new one, until it finishes fourth or worse.",
     inputSchema: { type: "object", properties: { ...tokenProp } },
   },
   {
@@ -128,7 +128,7 @@ async function nextRace(p?: Player | null) {
     yourTraitCards: p ? draftView(getDraft(raceId, p.uid, p.streak?.cards)) : "Pass the token to see the linked player's own three trait cards.",
     yourStreak: p
       ? p.streak
-        ? { races: p.streak.races, carriedCards: draftView(p.streak.cards), note: "The horse keeps these cards and adds the one you pick, while it finishes top three in trophy races." }
+        ? { races: p.streak.races, carriedCards: draftView(p.streak.cards), note: "The horse keeps these cards and adds the one you pick, while it finishes top three. Bots fill every race to five horses and count for places, but never win anything." }
         : null
       : undefined,
     buildRules: { statBase: rules.statBase, statMax: rules.statMax, statPoints: rules.statPoints, stats: rules.stats, styles: rules.styles, efforts: rules.efforts, entryFee: ENTRY_FEE },

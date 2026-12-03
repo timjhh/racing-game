@@ -104,7 +104,8 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
 
   const closesIn = (lobby.closesAt ?? now) - now;
   const c = lobby.card;
-  const realCount = lobby.entrants.length;
+  const realCount = lobby.entrants.filter((e) => !e.bot).length;
+  const botCount = lobby.entrants.length - realCount;
 
   return (
     <div className="panel ponyup">
@@ -123,16 +124,16 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
         <div className="prizes">
           <span>Entry <b>{rules.entryFee}</b> 🥕</span>
           <span>🥇 +{rules.xp.place[0]} xp</span><span>🥈 +{rules.xp.place[1]} xp</span><span>🥉 +{rules.xp.place[2]} xp</span>
-          <span className="muted small">Top three win trophies. Needs {rules.minForPrizes}+ entrants, otherwise it runs as an exhibition and entries come back.</span>
+          <span className="muted small">Top three win trophies and keep their streak going. Bots fill every race to {rules.fieldSize} horses and never win anything.</span>
         </div>
       </div>
 
       <div className="lobby">
-        <div className="eyebrow">Lobby · {realCount}/{rules.maxField} {realCount < rules.minForPrizes ? `· ${rules.minForPrizes - realCount} more for trophies` : "· trophy race is on"}</div>
+        <div className="eyebrow">Lobby · {realCount} {realCount === 1 ? "player" : "players"}{botCount ? ` + ${botCount} bot${botCount === 1 ? "" : "s"}` : ""} · up to {rules.maxField}</div>
         {realCount === 0 ? <p className="muted">Nobody here yet. Pony up and be first.</p> : (
           <ul className="entrants">
             {lobby.entrants.map((e, i) => (
-              <li key={i} className={e.you ? "you" : ""}><Silk silk={e.silk} trim={e.trim} /> <b>{e.name}</b> <span className="muted">{e.owner}</span></li>
+              <li key={i} className={`${e.you ? "you" : ""} ${e.bot ? "bot" : ""}`}><Silk silk={e.silk} trim={e.trim} /> <b>{e.name}</b> <span className="muted">{e.bot ? "steps aside when a player enters" : e.owner}</span></li>
             ))}
           </ul>
         )}
@@ -208,7 +209,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
                 ))}
               </div>
               <span className="muted small">
-                Finish top three in a trophy race and it keeps them all, plus the card you pick below. Fourth or worse and they go back in the deck.
+                Finish top three and it keeps them all, plus the card you pick below. Fourth or worse and they go back in the deck.
                 {carried.length >= MAX_CARDS - 1 ? ` Your horse is carrying all it can, so ${carried[0].name} drops off if the streak goes on.` : ""}
               </span>
             </div>

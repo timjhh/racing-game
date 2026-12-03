@@ -15,7 +15,7 @@ export type BuildIn = {
   style: "Front-runner" | "Stalker" | "Closer"; plan: [1 | 2 | 3, 1 | 2 | 3, 1 | 2 | 3];
 };
 export type Rules = {
-  entryFee: number; xp: { race: number; place: number[] }; minForPrizes: number; maxField: number;
+  entryFee: number; xp: { race: number; place: number[] }; fieldSize: number; maxField: number;
   statBase: number; statMax: number; statPoints: number;
   stats: { key: keyof Stats; name: string; text: string }[];
   styles: { name: string; text: string }[];
@@ -31,7 +31,7 @@ export type GameState = {
   live: { raceId: number; postTime: number; card: CardView } | null;
   lobby: {
     raceId: number; postTime: number | null; closesAt: number | null; open: boolean; card: CardView; myDraft: TraitCard[];
-    entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; you: boolean }[];
+    entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; you: boolean; bot?: boolean }[];
     myEntry: (BuildIn & { look?: Look; carried?: string[] }) | null;
   } | null;
   nextPost: number | null;

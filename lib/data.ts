@@ -107,7 +107,9 @@ export const RACE_SUFFIX = ["Stakes", "Cup", "Handicap", "Sprint", "Derby", "Cla
 // Carrot economy. Carrots are bought (1 cent = 100 carrots), spent on race entries and cosmetics,
 // and never cash out. Races award trophies, badges and progress only: carrots are never won.
 export const ENTRY_FEE = 100; // one cent's worth of carrots
-export const MIN_FOR_PRIZES = 3; // fewer real entrants -> exhibition run with bot horses, no trophies, fee refunded
+// Every race runs at least FIELD_SIZE horses: bot horses fill the empty spots, one fewer for each player who
+// enters. Bots race for real but never win anything: a place they take just goes unclaimed.
+export const FIELD_SIZE = 5;
 export const MAX_FIELD = 12;
 export const CARROTS_PER_CENT = 100;
 
@@ -153,17 +155,17 @@ export function cleanLook(look: unknown, owned: string[]): Look {
 export type Totals = {
   races: number; wins: number; podiums: number; prizes: number;
   xp?: number; gold?: number; silver?: number; bronze?: number; rainWins?: number; longWins?: number;
-  bestStreak?: number; // most trophy races in a row finished in the top three
+  bestStreak?: number; // most races in a row finished in the top three
 };
 export const BADGES: { id: string; name: string; emoji: string; text: string; test: (t: Totals) => boolean }[] = [
   { id: "first-race", name: "Out of the gate", emoji: "🐴", text: "Ran your first race.", test: (t) => t.races >= 1 },
-  { id: "first-podium", name: "On the podium", emoji: "🥉", text: "Finished in the top three of a trophy race.", test: (t) => t.podiums >= 1 },
-  { id: "first-win", name: "Winner's circle", emoji: "🏆", text: "Won a trophy race.", test: (t) => t.wins >= 1 },
+  { id: "first-podium", name: "On the podium", emoji: "🥉", text: "Finished in the top three of a race.", test: (t) => t.podiums >= 1 },
+  { id: "first-win", name: "Winner's circle", emoji: "🏆", text: "Won a race.", test: (t) => t.wins >= 1 },
   { id: "regular", name: "Regular at the rail", emoji: "🎟️", text: "Ran 10 races.", test: (t) => t.races >= 10 },
-  { id: "hat-trick", name: "Hat trick", emoji: "🎩", text: "Won 3 trophy races.", test: (t) => t.wins >= 3 },
-  { id: "mudlark", name: "Mudlark", emoji: "🌧️", text: "Won a trophy race in the rain.", test: (t) => (t.rainWins ?? 0) >= 1 },
-  { id: "stayer", name: "Long hauler", emoji: "🛤️", text: "Won a trophy race over 2400m.", test: (t) => (t.longWins ?? 0) >= 1 },
+  { id: "hat-trick", name: "Hat trick", emoji: "🎩", text: "Won 3 races.", test: (t) => t.wins >= 3 },
+  { id: "mudlark", name: "Mudlark", emoji: "🌧️", text: "Won a race in the rain.", test: (t) => (t.rainWins ?? 0) >= 1 },
+  { id: "stayer", name: "Long hauler", emoji: "🛤️", text: "Won a race over 2400m.", test: (t) => (t.longWins ?? 0) >= 1 },
   { id: "podium-10", name: "Podium regular", emoji: "🎖️", text: "Finished top three 10 times.", test: (t) => t.podiums >= 10 },
-  { id: "streak-3", name: "On a roll", emoji: "🔥", text: "Finished top three in 3 trophy races in a row.", test: (t) => (t.bestStreak ?? 0) >= 3 },
-  { id: "streak-5", name: "Full saddlebags", emoji: "🧳", text: "Kept a streak going for 5 trophy races.", test: (t) => (t.bestStreak ?? 0) >= 5 },
+  { id: "streak-3", name: "On a roll", emoji: "🔥", text: "Finished top three in 3 races in a row.", test: (t) => (t.bestStreak ?? 0) >= 3 },
+  { id: "streak-5", name: "Full saddlebags", emoji: "🧳", text: "Kept a streak going for 5 races.", test: (t) => (t.bestStreak ?? 0) >= 5 },
 ];

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { SIGNUP_BONUS, announce, currentUid, getResult, loadPlayer } from "@/lib/game";
+import { SIGNUP_BONUS, announce, botsFor, currentUid, getResult, loadPlayer } from "@/lib/game";
 import { paymentsConfig } from "@/lib/payments";
 import { googleReady } from "@/lib/google";
 import { mppMode } from "@/lib/mpp";
@@ -32,7 +32,11 @@ export async function GET() {
       open: sch.entriesOpen,
       card: cardView(getCard(sch.lobby)),
       myDraft: draftView(getDraft(sch.lobby, uid, player.streak?.cards)),
-      entrants: entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, look: e.look ?? {}, you: e.uid === uid })),
+      entrants: [
+        ...entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, look: e.look ?? {}, you: e.uid === uid, bot: false })),
+        // Bots waiting to fill the gate: one leaves for each player who enters.
+        ...botsFor(sch.lobby, entries.length).map((b) => ({ name: b.name, owner: "Bot", silk: b.silk, trim: b.trim, coat: b.coat, look: {}, you: false, bot: true })),
+      ],
       myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, look: mine.look ?? {}, stats: normStats(mine.stats), trait: mine.trait, carried: mine.carried ?? [], style: mine.style, plan: mine.plan } : null,
     };
   }

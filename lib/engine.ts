@@ -133,7 +133,7 @@ export function validateBuild(b: Build, draft: TraitId[]): string | null {
   return null;
 }
 
-// ---------- AI horses (exhibition races only, never eligible for prizes) ----------
+// ---------- bot horses (fill every race up to FIELD_SIZE, never eligible for anything) ----------
 
 const AI_NAMES = ["Clockwork Clover", "Byte Bramble", "Robo Rascal", "Silicon Sorrel", "Tin Thistle", "Circuit Cinder", "Pixel Pippin", "Gizmo Gallop", "Static Sparrow", "Data Dapple"];
 const AI_SILKS: [string, string][] = [["#8d99ae", "#2b2d42"], ["#7f5539", "#ede0d4"], ["#bc6c25", "#fefae0"], ["#577590", "#f9c74f"], ["#6d597a", "#e9c46a"], ["#3a5a40", "#dad7cd"]];

@@ -1,4 +1,4 @@
-import { STAT_INFO, STAT_KEYS, STYLES, TRAITS, TWISTS, WEATHER_TEXT, EFFORT, ENTRY_FEE, MIN_FOR_PRIZES, PACKS, XP, COSMETICS, BADGES, MAX_FIELD, STAT_BASE, STAT_MAX, STAT_POINTS } from "./data";
+import { STAT_INFO, STAT_KEYS, STYLES, TRAITS, TWISTS, WEATHER_TEXT, EFFORT, ENTRY_FEE, FIELD_SIZE, PACKS, XP, COSMETICS, BADGES, MAX_FIELD, STAT_BASE, STAT_MAX, STAT_POINTS } from "./data";
 import { Card } from "./engine";
 import type { TraitId } from "./data";
 
@@ -17,7 +17,7 @@ export function draftView(draft: TraitId[]) {
 export type CardView = ReturnType<typeof cardView>;
 
 export const rules = {
-  entryFee: ENTRY_FEE, xp: XP, minForPrizes: MIN_FOR_PRIZES, maxField: MAX_FIELD,
+  entryFee: ENTRY_FEE, xp: XP, fieldSize: FIELD_SIZE, maxField: MAX_FIELD,
   statBase: STAT_BASE, statMax: STAT_MAX, statPoints: STAT_POINTS,
   stats: STAT_KEYS.map((k) => ({ key: k, ...STAT_INFO[k] })),
   styles: Object.entries(STYLES).map(([name, text]) => ({ name, text })),

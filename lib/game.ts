@@ -2,7 +2,7 @@
 // trophies, badges and experience, never carrots.
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "crypto";
-import { BADGES, COSMETICS, CosmeticSlot, ENTRY_FEE, MAX_FIELD, MIN_FOR_PRIZES, XP, cleanLook } from "./data";
+import { BADGES, COSMETICS, CosmeticSlot, ENTRY_FEE, FIELD_SIZE, MAX_FIELD, XP, cleanLook } from "./data";
 import { Build, MAX_CARDS, RaceResult, Runner, aiHorses, cardsOf, simulate, validateBuild } from "./engine";
 import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, nowSec, postTime, schedule, startClock, stopClock } from "./schedule";
 import { Entry, Player, store } from "./store";
@@ -135,15 +135,19 @@ export async function getResult(raceId: number): Promise<FullResult | null> {
   const entries = (await store().getEntries(raceId)).sort((a, b) => a.enteredAt - b.enteredAt).slice(0, MAX_FIELD);
   let out: FullResult | null = null;
   if (entries.length) {
-    const exhibition = entries.length < MIN_FOR_PRIZES;
     const card = getCard(raceId);
-    // Too few players for prizes: AI horses fill the gate to three, and everyone is refunded.
-    const field: (Runner & { uid?: string })[] = exhibition ? [...entries, ...aiHorses(MIN_FOR_PRIZES - entries.length, card)] : entries;
-    out = { field, res: simulate(card, field, { record: true }), exhibition };
+    // Bots fill the gate up to FIELD_SIZE. Every race counts: there are no exhibitions any more.
+    const field: (Runner & { uid?: string })[] = [...entries, ...botsFor(raceId, entries.length)];
+    out = { field, res: simulate(card, field, { record: true }), exhibition: false };
   }
   results.set(raceId, out);
   for (const k of results.keys()) if (k < raceId - 50) results.delete(k);
   return out;
+}
+
+/** The bots that fill a race with `players` entered: the same seeded bots, one fewer per player. */
+export function botsFor(raceId: number, players: number) {
+  return players > 0 ? aiHorses(Math.max(0, FIELD_SIZE - players), getCard(raceId)) : [];
 }
 
 async function settle(p: Player): Promise<boolean> {
@@ -179,7 +183,7 @@ async function settle(p: Player): Promise<boolean> {
       refund(h);
     } else {
       h.status = "done";
-      // Bots never run in trophy races, so places count only real entrants.
+      // Places count every horse, bots included. A place a bot takes just goes unclaimed.
       const ran = r.field[lane];
       if (place <= 3) {
         // Top three keeps the streak going: the horse keeps every card it raced with, up to MAX_CARDS in all
@@ -286,7 +290,7 @@ export async function announce() {
     const card = getCard(sch.live);
     const text = !r
       ? `No horses entered ${card.name}, so the track is quiet this time.`
-      : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with bot horses: no trophies, fees refunded)" : ""}.`;
+      : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with bot horses: no trophies, fees refunded)" : (() => { const b = r.field.filter((f) => f.pacer).length; return b ? `, ${b} of them bot${b === 1 ? "" : "s"}` : ""; })()}.`;
     await s.addChat({ nickname: "Track Announcer", kind: "system", at: sch.livePost!, text });
   }
   const done = sch.lastFinished;
