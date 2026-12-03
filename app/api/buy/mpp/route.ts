@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 // The 1 cent pack over MPP. Any MPP client (a wallet, an agent, `npx mppx`) can buy 100 carrots for a
 // player by their public pay id: GET /api/buy/mpp?to=<payId>. Unpaid requests get a 402 with the price.
 async function handle(req: Request) {
-  const handler = mpp();
+  const handler = await mpp().catch(() => null);
   if (!handler) return Response.json({ error: "The 1 cent pack isn't set up yet." }, { status: 503 });
   const to = new URL(req.url).searchParams.get("to") ?? "";
   const uid = await uidForPayId(to);

@@ -31,7 +31,7 @@ export function paymentsConfig(): PaymentsConfig {
   }
   return {
     card: !!key,
-    crypto: !!key && !!process.env.STRIPE_PROFILE_ID && !!process.env.TEMPO_DEPOSIT_ADDRESS && !!process.env.MPP_SECRET_KEY,
+    crypto: !!key && !!process.env.STRIPE_PROFILE_ID?.startsWith("profile_test_"),
     testMode: true,
   };
 }

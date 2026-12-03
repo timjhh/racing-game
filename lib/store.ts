@@ -63,7 +63,9 @@ export interface Store {
 const xpOf = (p: Player) => p.totals.xp ?? 0;
 // Tables (Postgres) and keys (Redis) start with this, so a test branch can share a database without
 // touching the live game's rows.
-const PREFIX = /^[a-z_]{1,20}$/.test(process.env.RG_TABLE_PREFIX ?? "") ? process.env.RG_TABLE_PREFIX! : "rg";
+// Table and key prefix. This branch defaults to its own "rgtest" tables so a test site can share the
+// live database without touching live players or races. Set RG_TABLE_PREFIX=rg when going live.
+const PREFIX = /^[a-z_]{1,20}$/.test(process.env.RG_TABLE_PREFIX ?? "") ? process.env.RG_TABLE_PREFIX! : "rgtest";
 
 const CHAT_KEEP = 200;
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
