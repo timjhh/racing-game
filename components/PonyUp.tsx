@@ -235,7 +235,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
               {entered ? "Update my entry" : state.player.freeRace ? "🎟️ Enter free (your first race)" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
             </button>
             {entered && <button className="ghost" onClick={() => setEditing(false)}>Cancel</button>}
-            <span className="muted small">Entries lock in {fmtClock(closesIn)}</span>
+            <span className="muted small">{lobby.closesAt === null ? "Your entry starts the clock" : `Entries lock in ${fmtClock(closesIn)}`}</span>
           </div>
         </div>
       )}

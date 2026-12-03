@@ -276,7 +276,7 @@ export async function announce() {
     const r = await getResult(done);
     if (r) {
       const card = getCard(done);
-      const top = r.res.order.slice(0, 3).map((lane, i) => `${["1st", "2nd", "3rd"][i]} ${r.field[lane].name} (${r.field[lane].owner})`);
+      const top = r.res.order.slice(0, 3).map((lane, i) => `${["1st", "2nd", "3rd"][i]} ${r.field[lane].name}${r.field[lane].pacer ? "" : ` (${r.field[lane].owner})`}`);
       await s.addChat({ nickname: "Track Announcer", kind: "system", at: donePost + RACE_WINDOW, text: `🏁 ${card.name}: ${top.join(", ")}. The lobby for the next race is open, and its clock starts when the first horse enters.` });
     }
   }
