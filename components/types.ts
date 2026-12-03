@@ -1,5 +1,5 @@
 // Shapes of the API responses the client uses.
-export type TraitCard = { id: string; name: string; text: string };
+export type TraitCard = { id: string; name: string; text: string; prop?: true; emoji?: string };
 export type CardView = {
   raceId: number;
   name: string;
@@ -7,7 +7,6 @@ export type CardView = {
   going: string;
   weather: { id: string; text: string };
   twist: { id: string; name: string; text: string };
-  draft: TraitCard[];
 };
 export type Look = { hat?: string; mane?: string; cloth?: string };
 export type Stats = { grit: number; whimsy: number; spirit: number };
@@ -27,15 +26,15 @@ export type Rules = {
 };
 export type GameState = {
   now: number;
-  config: { raceInterval: number; raceWindow: number; entryLock: number; sharedStore: boolean };
+  config: { lobbyTime: number; raceWindow: number; entryLock: number; sharedStore: boolean };
   rules: Rules;
   live: { raceId: number; postTime: number; card: CardView } | null;
   lobby: {
-    raceId: number; postTime: number; closesAt: number; open: boolean; card: CardView;
+    raceId: number; postTime: number | null; closesAt: number | null; open: boolean; card: CardView; myDraft: TraitCard[];
     entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; you: boolean }[];
     myEntry: (BuildIn & { look?: Look }) | null;
   } | null;
-  nextPost: number;
+  nextPost: number | null;
   last: {
     raceId: number; card: CardView; exhibition: boolean;
     order: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; time: number; you: boolean }[];
@@ -60,7 +59,7 @@ export type GameState = {
 export type RaceData = {
   raceId: number; postTime: number; raceWindow: number; frameStep: number; exhibition: boolean; card: CardView;
   empty?: boolean;
-  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; you: boolean; stats: Stats; trait: string; style: string; plan: string[] }[];
+  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; you: boolean; stats: Stats; trait: string; prop: string | null; style: string; plan: string[] }[];
   frames: number[][]; energy: number[][];
   events: { t: number; lane: number; kind: string; text: string }[];
   order: number[]; times: number[]; duration: number;

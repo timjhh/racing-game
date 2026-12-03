@@ -10,7 +10,7 @@ const EFFORT_NAMES = { 1: "Ease", 2: "Steady", 3: "Push" } as const;
 
 function defaultBuild(state: GameState): BuildIn {
   const lb = state.player.lastBuild;
-  const draft = state.lobby!.card.draft;
+  const draft = state.lobby!.myDraft;
   const base = state.rules.statBase;
   return {
     name: lb?.name ?? "",
@@ -41,7 +41,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
 
   // A new race card means the trait offer changed.
   useEffect(() => {
-    setBuild((b) => (lobby.card.draft.some((d) => d.id === b.trait) ? b : { ...b, trait: lobby.card.draft[0].id }));
+    setBuild((b) => (lobby.myDraft.some((d) => d.id === b.trait) ? b : { ...b, trait: lobby.myDraft[0].id }));
     setEditing(!lobby.myEntry);
   }, [lobby.raceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -62,7 +62,6 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     const card: EngineCard = {
       raceId: c.raceId, name: c.name, distance: c.distance, going: c.going as EngineCard["going"],
       weather: c.weather.id as EngineCard["weather"], twist: c.twist.id as EngineCard["twist"],
-      draft: c.draft.map((d) => d.id) as EngineCard["draft"],
     };
     const runner = { ...build, owner: "you", enteredAt: 0 } as unknown as Runner;
     const res = simulate(card, [runner], { record: true });
@@ -93,7 +92,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     refresh();
   }
 
-  const closesIn = lobby.closesAt - now;
+  const closesIn = (lobby.closesAt ?? now) - now;
   const c = lobby.card;
   const realCount = lobby.entrants.length;
 
@@ -101,7 +100,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     <div className="panel ponyup">
       <div className="race-card">
         <div>
-          <div className="eyebrow">Race #{lobby.raceId % 10000} · gates in {fmtClock(lobby.postTime - now)}</div>
+          <div className="eyebrow">Race #{lobby.raceId % 10000} · {lobby.postTime === null ? "clock starts when the first horse enters" : `gates in ${fmtClock(lobby.postTime - now)}`}</div>
           <h2>{c.name}</h2>
         </div>
         <div className="conditions">
@@ -131,10 +130,10 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
       </div>
 
       {!lobby.open ? (
-        <div className="notice">Entries are closed. The gates open in {fmtClock(lobby.postTime - now)}.</div>
+        <div className="notice">Entries are closed. The gates open in {fmtClock((lobby.postTime ?? now) - now)}.</div>
       ) : entered && !editing ? (
         <div className="entered">
-          <p>✅ <b>{lobby.myEntry!.name}</b> is in the lobby. Entries lock in {fmtClock(closesIn)}.</p>
+          <p>✅ <b>{lobby.myEntry!.name}</b> is in the lobby. {lobby.closesAt === null ? "The clock is starting." : `Entries lock in ${fmtClock(closesIn)}.`}</p>
           <div className="row">
             <button onClick={() => setEditing(true)}>Change build</button>
             <button className="ghost" disabled={busy} onClick={withdraw}>Withdraw and refund</button>
@@ -145,10 +144,10 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
           <h3>🐴 Pony up</h3>
           <div className="preview">
             <div className="preview-stage">
-              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} look={state.player.look} name={build.name || "Your horse"} size={170} />
+              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} look={state.player.look} name={build.name || "Your horse"} size={170} prop={lobby.myDraft.find((d) => d.id === build.trait)?.prop ? build.trait : undefined} running={!!lobby.myDraft.find((d) => d.id === build.trait)?.prop} />
             </div>
             <div className="preview-name">{build.name.trim() || "Unnamed foal"}</div>
-            <div className="preview-sub">{build.style} · {c.draft.find((d) => d.id === build.trait)?.name} · {build.plan.map((p) => EFFORT_NAMES[p]).join(" → ")}</div>
+            <div className="preview-sub">{build.style} · {lobby.myDraft.find((d) => d.id === build.trait)?.name} · {build.plan.map((p) => EFFORT_NAMES[p]).join(" → ")}</div>
           </div>
           <label className="field">
             <span>Horse name</span>
@@ -188,10 +187,11 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
           </div>
 
           <div className="field">
-            <span>Trait card (everyone in this race is offered the same three)</span>
+            <span>Trait card (your own hand for this race: two traits and a prop your horse carries)</span>
             <div className="cards">
-              {c.draft.map((d) => (
-                <button key={d.id} className={`tcard ${build.trait === d.id ? "on" : ""}`} onClick={() => setBuild({ ...build, trait: d.id })}>
+              {lobby.myDraft.map((d) => (
+                <button key={d.id} className={`tcard ${d.prop ? "prop" : ""} ${build.trait === d.id ? "on" : ""}`} onClick={() => setBuild({ ...build, trait: d.id })}>
+                  {d.prop && <em className="prop-tag">{d.emoji} Prop</em>}
                   <b>{d.name}</b><span>{d.text}</span>
                 </button>
               ))}

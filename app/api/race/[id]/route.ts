@@ -12,20 +12,21 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const raceId = Number(id);
   if (!Number.isInteger(raceId) || raceId < 0) return NextResponse.json({ error: "Bad race id" }, { status: 400 });
   // Nothing about the field is revealed until the gates open.
-  if (nowSec() < postTime(raceId)) return NextResponse.json({ error: "This race has not started yet." }, { status: 403 });
+  const post = await postTime(raceId);
+  if (post === null || nowSec() < post) return NextResponse.json({ error: "This race has not started yet." }, { status: 403 });
   const uid = await currentUid();
   const r = await getResult(raceId);
   if (!r) return NextResponse.json({ raceId, empty: true, card: cardView(getCard(raceId)) });
   return NextResponse.json({
     raceId,
-    postTime: postTime(raceId),
+    postTime: post,
     raceWindow: RACE_WINDOW,
     frameStep: FRAME_STEP,
     exhibition: r.exhibition,
     card: cardView(getCard(raceId)),
     runners: r.field.map((f) => ({
       name: f.name, owner: f.owner, silk: f.silk, trim: f.trim, coat: f.coat, look: (f as { look?: object }).look ?? {}, pacer: !!f.pacer, you: f.uid === uid,
-      stats: normStats(f.stats), trait: TRAITS[f.trait].name, style: f.style, plan: f.plan.map((e) => EFFORT[e].name),
+      stats: normStats(f.stats), trait: TRAITS[f.trait].name, prop: TRAITS[f.trait].prop ? f.trait : null, style: f.style, plan: f.plan.map((e) => EFFORT[e].name),
     })),
     frames: r.res.frames,
     energy: r.res.energy,

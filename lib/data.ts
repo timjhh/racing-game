@@ -1,8 +1,8 @@
 // Static game content: track conditions, twists, traits and the stat budget.
 
-export type Going = "Firm" | "Good" | "Soft" | "Heavy";
-export type Weather = "Clear" | "Windy" | "Rain" | "Fog" | "Heatwave";
-export const GOINGS: Going[] = ["Firm", "Good", "Soft", "Heavy"];
+export type Going = "Firm" | "Good" | "Soft" | "Heavy" | "Snowy";
+export type Weather = "Clear" | "Windy" | "Rain" | "Fog" | "Heatwave" | "Snow";
+export const GOINGS: Going[] = ["Firm", "Good", "Soft", "Heavy"]; // Snowy only comes with snow
 export const DISTANCES = [1200, 1600, 2000, 2400] as const;
 
 export const WEATHER_TEXT: Record<Weather, string> = {
@@ -11,6 +11,7 @@ export const WEATHER_TEXT: Record<Weather, string> = {
   Rain: "Slower for everyone. High Whimsy cuts the penalty.",
   Fog: "Nobody can see the field, so slipstreaming doesn't work.",
   Heatwave: "Everyone burns energy 12% faster.",
+  Snow: "The track is snowed over: slow and draining for hooves. High Whimsy cuts the penalty, and skis glide right over it.",
 };
 
 export type TwistId = "calm" | "tailwind" | "shadows" | "sprint" | "bramble" | "feed" | "uphill" | "night";
@@ -59,8 +60,11 @@ export const STYLES: Record<Style, string> = {
 
 export type TraitId =
   | "mudlark" | "firmfooted" | "rocket" | "ironlungs" | "latekick" | "pacesetter"
-  | "pressure" | "raindancer" | "nightowl" | "slipstreamer" | "steady" | "underdog";
-export const TRAITS: Record<TraitId, { name: string; text: string }> = {
+  | "pressure" | "raindancer" | "nightowl" | "slipstreamer" | "steady" | "underdog"
+  // props: gear the horse carries, drawn on it in the race
+  | "skis" | "umbrella" | "kite" | "lantern" | "shades" | "springs" | "horseshoes" | "bedazzler" | "poster";
+export type TraitCard = { name: string; text: string; prop?: true; emoji?: string };
+export const TRAITS: Record<TraitId, TraitCard> = {
   mudlark: { name: "Mudlark", text: "Barely slowed by soft or heavy ground, and 1% faster on it." },
   firmfooted: { name: "Firm Footed", text: "2.5% faster on firm or good ground." },
   rocket: { name: "Rocket Start", text: "50% more acceleration and 4% faster over the first 15%." },
@@ -73,8 +77,20 @@ export const TRAITS: Record<TraitId, { name: string; text: string }> = {
   slipstreamer: { name: "Slipstreamer", text: "Saves much more energy when tucked in behind another horse." },
   steady: { name: "Steady Eddie", text: "Loses much less speed once the tank is empty." },
   underdog: { name: "Underdog", text: "4% faster while in the back half after 60%." },
+  skis: { name: "Skis", prop: true, emoji: "🎿", text: "Glides over snow: no snow penalty and 10% less energy burned. Clumsy off the snow: 3% slower." },
+  umbrella: { name: "Umbrella", prop: true, emoji: "☂️", text: "Shrugs off the rain: no rain penalty, 2% faster and 12% less energy burned. Catches the wind: 2% slower when windy." },
+  kite: { name: "Kite", prop: true, emoji: "🪁", text: "Pulled along by the wind: 4% faster when windy. Just drags in still air: 1% slower." },
+  lantern: { name: "Lantern", prop: true, emoji: "🏮", text: "Lights the way in fog or a night race: 3% faster, and it can still slipstream." },
+  shades: { name: "Shades", prop: true, emoji: "🕶️", text: "Keeps cool in a heatwave: no extra energy burn and 2% faster. 1% faster on a clear day." },
+  springs: { name: "Spring Shoes", prop: true, emoji: "🦘", text: "Bouncy on firm or good ground: 30% more acceleration and 2.5% faster. Sinks on soft, heavy or snowy ground: 3% slower." },
+  horseshoes: { name: "Diamond Horseshoes", prop: true, emoji: "💎", text: "Grit +20, on top of your points." },
+  bedazzler: { name: "Bedazzler", prop: true, emoji: "✨", text: "Whimsy +20, on top of your points." },
+  poster: { name: "Secretariat Poster", prop: true, emoji: "🖼️", text: "Spirit +20, on top of your points. Inspiring." },
 };
+export const PROP_BOOST = 20;
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
+export const PROP_IDS = TRAIT_IDS.filter((t) => TRAITS[t].prop);
+export const PLAIN_TRAIT_IDS = TRAIT_IDS.filter((t) => !TRAITS[t].prop);
 
 export const SILKS = [
   ["#e63946", "#f1faee"], ["#1d3557", "#f4a261"], ["#2a9d8f", "#e9c46a"], ["#f4a261", "#264653"],

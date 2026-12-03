@@ -4,9 +4,9 @@ import { paymentsConfig } from "@/lib/payments";
 import { googleReady } from "@/lib/google";
 import { mppMode } from "@/lib/mpp";
 import { agentList } from "@/lib/agents";
-import { ENTRY_LOCK, RACE_INTERVAL, RACE_WINDOW, getCard, postTime, schedule } from "@/lib/schedule";
+import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, schedule } from "@/lib/schedule";
 import { store, usingSharedStore } from "@/lib/store";
-import { cardView, rules } from "@/lib/views";
+import { cardView, draftView, rules } from "@/lib/views";
 import { levelFor, normStats, xpForLevel } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export async function GET() {
   const uid = await currentUid();
   const player = await loadPlayer(uid);
   await announce();
-  const sch = schedule();
+  const sch = await schedule();
   const s = store();
   const xpOf = player.totals.xp ?? 0;
 
@@ -26,10 +26,12 @@ export async function GET() {
     const mine = entries.find((e) => e.uid === uid);
     lobby = {
       raceId: sch.lobby,
-      postTime: postTime(sch.lobby),
-      closesAt: postTime(sch.lobby) - ENTRY_LOCK,
+      // null while nobody has entered: the clock only starts with the first horse.
+      postTime: sch.lobbyPost,
+      closesAt: sch.lobbyPost === null ? null : sch.lobbyPost - ENTRY_LOCK,
       open: sch.entriesOpen,
       card: cardView(getCard(sch.lobby)),
+      myDraft: draftView(getDraft(sch.lobby, uid)),
       entrants: entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, look: e.look ?? {}, you: e.uid === uid })),
       myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, look: mine.look ?? {}, stats: normStats(mine.stats), trait: mine.trait, style: mine.style, plan: mine.plan } : null,
     };
@@ -50,11 +52,11 @@ export async function GET() {
 
   return NextResponse.json({
     now: sch.now,
-    config: { raceInterval: RACE_INTERVAL, raceWindow: RACE_WINDOW, entryLock: ENTRY_LOCK, sharedStore: usingSharedStore() },
+    config: { lobbyTime: LOBBY_TIME, raceWindow: RACE_WINDOW, entryLock: ENTRY_LOCK, sharedStore: usingSharedStore() },
     rules,
-    live: sch.live !== null ? { raceId: sch.live, postTime: postTime(sch.live), card: cardView(getCard(sch.live)) } : null,
+    live: sch.live !== null ? { raceId: sch.live, postTime: sch.livePost, card: cardView(getCard(sch.live)) } : null,
     lobby,
-    nextPost: sch.nextPost,
+    nextPost: sch.lobbyPost,
     last,
     payments: { ...paymentsConfig(), crypto: mppMode() !== null, cryptoNetwork: mppMode(), google: googleReady() },
     player: {

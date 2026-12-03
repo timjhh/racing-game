@@ -1,13 +1,18 @@
 import { STAT_INFO, STAT_KEYS, STYLES, TRAITS, TWISTS, WEATHER_TEXT, EFFORT, ENTRY_FEE, MIN_FOR_PRIZES, PACKS, XP, COSMETICS, BADGES, MAX_FIELD, STAT_BASE, STAT_MAX, STAT_POINTS } from "./data";
 import { Card } from "./engine";
+import type { TraitId } from "./data";
 
 export function cardView(card: Card) {
   return {
     raceId: card.raceId, name: card.name, distance: card.distance, going: card.going,
     weather: { id: card.weather, text: WEATHER_TEXT[card.weather] },
     twist: { id: card.twist, ...TWISTS[card.twist] },
-    draft: card.draft.map((id) => ({ id, ...TRAITS[id] })),
   };
+}
+
+/** One player's hand of trait cards, with names and text. */
+export function draftView(draft: TraitId[]) {
+  return draft.map((id) => ({ id, ...TRAITS[id] }));
 }
 export type CardView = ReturnType<typeof cardView>;
 

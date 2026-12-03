@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const s = store();
   await s.savePlayer(p);
   // If they've already ponied up for the next race, show the new name on that entry too.
-  const sch = schedule();
+  const sch = await schedule();
   if (sch.lobby !== null && sch.entriesOpen) {
     const mine = (await s.getEntries(sch.lobby)).find((e) => e.uid === p.uid);
     if (mine && mine.owner !== nick) await s.putEntry(sch.lobby, { ...mine, owner: nick });

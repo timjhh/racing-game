@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "crypto";
 import { BADGES, COSMETICS, CosmeticSlot, ENTRY_FEE, MAX_FIELD, MIN_FOR_PRIZES, XP, cleanLook } from "./data";
 import { Build, RaceResult, Runner, aiHorses, simulate, validateBuild } from "./engine";
-import { ENTRY_LOCK, finishTime, getCard, nowSec, postTime, schedule } from "./schedule";
+import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, nowSec, postTime, schedule, startClock, stopClock } from "./schedule";
 import { Entry, Player, store } from "./store";
 
 export const START_BALANCE = 0;
@@ -125,8 +125,10 @@ const results = (g.__results ??= new Map());
 
 /** The race's field and result. Only available once entries are locked. */
 export async function getResult(raceId: number): Promise<FullResult | null> {
-  if (nowSec() < postTime(raceId) - ENTRY_LOCK) throw new Error("Entries are still open.");
   if (results.has(raceId)) return results.get(raceId)!;
+  const post = await postTime(raceId);
+  if (post === null) return null; // its clock never started, so it never ran
+  if (nowSec() < post - ENTRY_LOCK) throw new Error("Entries are still open.");
   const entries = (await store().getEntries(raceId)).sort((a, b) => a.enteredAt - b.enteredAt).slice(0, MAX_FIELD);
   let out: FullResult | null = null;
   if (entries.length) {
@@ -148,8 +150,13 @@ async function settle(p: Player): Promise<boolean> {
     if (h.fee) p.balance += h.fee;
     else if (h.fee === 0) p.freeRaceUsed = false; // the free race comes back
   };
-  for (const h of p.history) {
-    if (h.status !== "entered" || nowSec() < finishTime(h.raceId)) continue;
+  const pending = p.history.filter((h) => h.status === "entered");
+  const sch = pending.length ? await schedule() : null;
+  for (const h of pending) {
+    // Still waiting in the lobby or on the track.
+    if (h.raceId >= sch!.raceId) continue;
+    const post = await postTime(h.raceId);
+    if (post !== null && nowSec() < post + RACE_WINDOW) continue;
     const r = await getResult(h.raceId);
     const lane = r ? r.field.findIndex((f) => f.uid === p.uid) : -1;
     changed = true;
@@ -192,10 +199,10 @@ async function settle(p: Player): Promise<boolean> {
 // ---------- entering ----------
 
 export async function enter(p: Player, raceId: number, build: Build): Promise<Entry> {
-  const sch = schedule();
+  const sch = await schedule(true);
   if (sch.lobby !== raceId || !sch.entriesOpen) throw new Error("Entries are closed for that race.");
   const card = getCard(raceId);
-  const err = validateBuild(build, card);
+  const err = validateBuild(build, getDraft(raceId, p.uid));
   if (err) throw new Error(err);
   const s = store();
   const entries = await s.getEntries(raceId);
@@ -217,6 +224,9 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
     if (fee === 0) p.freeRaceUsed = true;
     p.history = [{ raceId, horse: clean.name, status: "entered" as const, fee }, ...p.history].slice(0, 30);
     await s.addChat({ nickname: "Paddock", kind: "system", at: nowSec(), text: `🐎 ${p.nickname} ponied up and entered ${clean.name}.` });
+    // The first horse in starts the clock.
+    if (await startClock(raceId))
+      await s.addChat({ nickname: "Track Announcer", kind: "system", at: nowSec(), text: `⏱️ The clock is running for ${card.name}: gates open in ${Math.round(LOBBY_TIME / 60)} minute${Math.round(LOBBY_TIME / 60) === 1 ? "" : "s"}.` });
   } else {
     const h = p.history.find((x) => x.raceId === raceId);
     if (h) h.horse = clean.name;
@@ -227,7 +237,7 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
 }
 
 export async function withdraw(p: Player, raceId: number) {
-  const sch = schedule();
+  const sch = await schedule(true);
   if (sch.lobby !== raceId || !sch.entriesOpen) throw new Error("Entries are locked for that race.");
   const s = store();
   const entries = await s.getEntries(raceId);
@@ -240,28 +250,34 @@ export async function withdraw(p: Player, raceId: number) {
   if (fee > 0) p.balance += fee;
   else p.freeRaceUsed = false;
   await s.savePlayer(p);
+  // Nobody left: stop the clock until someone enters again.
+  if ((await s.getEntries(raceId)).length === 0) {
+    await stopClock(raceId);
+    await s.addChat({ nickname: "Track Announcer", kind: "system", at: nowSec(), text: `⏸️ The gate is empty again, so the clock for ${getCard(raceId).name} has stopped.` });
+  }
 }
 
 // ---------- chat announcements ----------
 
 export async function announce() {
   const s = store();
-  const sch = schedule();
+  const sch = await schedule();
   if (sch.live !== null && (await s.setOnce(`start:${sch.live}`))) {
     const r = await getResult(sch.live);
     const card = getCard(sch.live);
     const text = !r
       ? `No horses entered ${card.name}, so the track is quiet this time.`
       : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with bot horses: no trophies, fees refunded)" : ""}.`;
-    await s.addChat({ nickname: "Track Announcer", kind: "system", at: postTime(sch.live), text });
+    await s.addChat({ nickname: "Track Announcer", kind: "system", at: sch.livePost!, text });
   }
   const done = sch.lastFinished;
-  if (nowSec() >= finishTime(done) && (await s.setOnce(`result:${done}`))) {
+  const donePost = await postTime(done);
+  if (donePost !== null && nowSec() >= donePost + RACE_WINDOW && (await s.setOnce(`result:${done}`))) {
     const r = await getResult(done);
     if (r) {
       const card = getCard(done);
       const top = r.res.order.slice(0, 3).map((lane, i) => `${["1st", "2nd", "3rd"][i]} ${r.field[lane].name} (${r.field[lane].owner})`);
-      await s.addChat({ nickname: "Track Announcer", kind: "system", at: finishTime(done), text: `🏁 ${card.name}: ${top.join(", ")}. The lobby for the next race is open.` });
+      await s.addChat({ nickname: "Track Announcer", kind: "system", at: donePost + RACE_WINDOW, text: `🏁 ${card.name}: ${top.join(", ")}. The lobby for the next race is open, and its clock starts when the first horse enters.` });
     }
   }
 }

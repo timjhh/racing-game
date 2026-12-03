@@ -9,6 +9,7 @@ import { useRaceSound } from "./sound";
 const VIEW_M = 95; // metres of track visible at once
 
 const GROUND: Record<string, [string, string]> = {
+  Snowy: ["#f4f8fc", "#dde8f2"],
   Firm: ["#8fd16a", "#79bf55"],
   Good: ["#7cc35b", "#68ad4a"],
   Soft: ["#8fa24a", "#7a8a3d"],
@@ -33,7 +34,7 @@ function Sky({ card, camPx }: { card: CardView; camPx: number }) {
   return (
     <>
       <div className={`sky ${night ? "night" : ""} w-${w.toLowerCase()}`} />
-      {night ? <div className="moon" /> : w !== "Rain" && w !== "Fog" && <div className={`sun ${w === "Heatwave" ? "hot" : ""}`} />}
+      {night ? <div className="moon" /> : w !== "Rain" && w !== "Fog" && w !== "Snow" && <div className={`sun ${w === "Heatwave" ? "hot" : ""}`} />}
       {night && <div className="stars" />}
       <div className="clouds" style={{ backgroundPositionX: -camPx * 0.08 }} />
       <div className="hills far" style={{ backgroundPositionX: -camPx * 0.15 }} />
@@ -61,6 +62,12 @@ function WeatherFx({ card }: { card: CardView }) {
         </div>
       )}
       {w === "Fog" && <div className="fx fog" />}
+      {w === "Snow" && (
+        <div className="fx snow">
+          <div className="snow-layer far" />
+          <div className="snow-layer near" />
+        </div>
+      )}
       {w === "Heatwave" && <div className="fx heat" />}
       {w === "Windy" && (
         <div className="fx wind">
@@ -157,7 +164,8 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
   // ---------------- lobby: horses waiting at the gate ----------------
   if (!live) {
     const lobby = state.lobby;
-    const until = lobby ? lobby.postTime - now : state.nextPost - now;
+    const waiting = !lobby || lobby.postTime === null;
+    const until = lobby?.postTime != null ? lobby.postTime - now : 0;
     const card = lobby?.card ?? state.last.card;
     const entrants = lobby?.entrants ?? [];
     return (
@@ -182,8 +190,8 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
             )}
           </div>
           <WeatherFx card={card} />
-          <Signboard card={card} label={lobby ? (lobby.open ? `Gates open in ${fmtClock(until)}` : `Entries locked · off in ${fmtClock(until)}`) : `Next race in ${fmtClock(until)}`} />
-          <div className="countdown-bubble">{fmtClock(until)}</div>
+          <Signboard card={card} label={waiting ? "The clock starts when the first horse enters" : lobby!.open ? `Gates open in ${fmtClock(until)}` : `Entries locked · off in ${fmtClock(until)}`} />
+          <div className={`countdown-bubble ${waiting ? "waiting" : ""}`}>{waiting ? "⏸" : fmtClock(until)}</div>
         </div>
         <LastResult state={state} />
       </div>
@@ -227,7 +235,7 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
                     className={`runner ${rn.you ? "you" : ""} ${behind ? "behind" : ""}`}
                     style={{ left: 0, transform: `translate3d(${(behind ? 4 : x - size * 0.85).toFixed(2)}px, 0, 0)`, bottom: `${6 + (1 - depth) * 34}%`, zIndex: 10 + lane }}
                   >
-                    <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={size} running={!finishedLong} you={rn.you} tired={!view.done[lane] && view.energy[lane] === 0} />
+                    <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={size} running={!finishedLong} you={rn.you} tired={!view.done[lane] && view.energy[lane] === 0} prop={rn.prop ?? undefined} snow={race.card.going === "Snowy"} />
                     <div className="tag">{behind && <b>◀ {Math.round(view.cam - view.dist[lane])}m </b>}{rn.name}</div>
                   </div>
                 );
@@ -266,7 +274,7 @@ function Podium({ race }: { race: RaceData }) {
           const rn = race.runners[lane];
           return (
             <div key={p} className={`step s${p + 1}`}>
-              <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={p === 0 ? 110 : 88} you={rn.you} />
+              <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={p === 0 ? 110 : 88} you={rn.you} prop={rn.prop ?? undefined} />
               <div className="block"><b>{ordinal(p + 1)}</b><span>{rn.name}</span><small>{rn.pacer ? "Bot" : rn.owner} · {fmtTime(race.times[lane])}</small></div>
             </div>
           );

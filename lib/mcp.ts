@@ -7,9 +7,9 @@ import type { Build } from "./engine";
 import { creditCarrots, enter, getResult, loadPlayer, uidForPayId, withdraw } from "./game";
 import { playerForToken, redeemLinkCode } from "./agents";
 import { MAX_PACKS, cryptoOrder, mpp, mppMode } from "./mpp";
-import { ENTRY_LOCK, getCard, nowSec, postTime, schedule } from "./schedule";
+import { ENTRY_LOCK, LOBBY_TIME, getCard, getDraft, nowSec, schedule } from "./schedule";
 import { Player, store } from "./store";
-import { cardView, rules } from "./views";
+import { cardView, draftView, rules } from "./views";
 
 type Rpc = { jsonrpc?: "2.0"; id?: string | number | null; method?: string; params?: Record<string, unknown> & { name?: string; arguments?: Record<string, unknown> } };
 type RpcOut = Record<string, unknown>;
@@ -18,7 +18,7 @@ const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const VERSION = "0.1.0";
 const mcpTransport = Transport.mcp();
 
-const INSTRUCTIONS = `Paddock Rush is a horse racing game where players build a horse and race other players' builds. A race goes off every 15 minutes. Winners get trophies, xp and badges; carrots are never won and never cash out.
+const INSTRUCTIONS = `Paddock Rush is a horse racing game where players build a horse and race other players' builds. A race's clock starts when its first horse enters, and the gates open ${Math.round(LOBBY_TIME / 60)} minutes later. Winners get trophies, xp and badges; carrots are never won and never cash out.
 To act for a player, call link_player with the 6-character code they get from "Connect your agent" in the game. Keep the token it returns private and pass it as the token argument (or an Authorization: Bearer header).
 buy_carrots costs 1 cent per 100 carrots, paid over MPP in stablecoin on Tempo; your MCP client needs an MPP wallet to pay it. A race entry costs ${ENTRY_FEE} carrots, and each player's first race is free.`;
 
@@ -40,8 +40,8 @@ const TOOLS = [
   {
     name: "get_next_race",
     title: "Get the next race",
-    description: "The next race: distance, ground, weather, twist, the three trait cards entrants choose from, when entries close, who's entered, and the rules for a build.",
-    inputSchema: { type: "object", properties: {} },
+    description: "The next race: distance, ground, weather, twist, when entries close (null until the first horse enters and starts the clock), who's entered, and the rules for a build. With the token it also shows the linked player's own three trait cards: every player is dealt a different hand, and one card is a prop the horse carries.",
+    inputSchema: { type: "object", properties: { ...tokenProp } },
   },
   {
     name: "enter_race",
@@ -55,7 +55,7 @@ const TOOLS = [
         grit: { type: "integer", minimum: rules.statBase, maximum: rules.statMax },
         whimsy: { type: "integer", minimum: rules.statBase, maximum: rules.statMax },
         spirit: { type: "integer", minimum: rules.statBase, maximum: rules.statMax },
-        trait: { type: "string", description: "One of the three trait card ids from get_next_race." },
+        trait: { type: "string", description: "One of the linked player's three trait card ids from get_next_race (called with the token)." },
         style: { type: "string", enum: ["Front-runner", "Stalker", "Closer"] },
         plan: { type: "array", items: { type: "integer", enum: [1, 2, 3] }, minItems: 3, maxItems: 3, description: "Effort for each third of the race: 1 ease, 2 steady, 3 push." },
         silk: { type: "string", description: "Optional silk colour, #rrggbb." },
@@ -110,19 +110,21 @@ function playerView(p: Player) {
 }
 
 async function nextRace(uid?: string) {
-  const sch = schedule();
-  const raceId = sch.lobby ?? sch.live! + 1;
-  const entries = await store().getEntries(raceId);
-  const closesAt = postTime(raceId) - ENTRY_LOCK;
+  const sch = await schedule();
+  const raceId = sch.lobby ?? sch.raceId + 1;
+  const entries = sch.lobby !== null ? await store().getEntries(raceId) : [];
+  const post = sch.lobby !== null ? sch.lobbyPost : null;
   return {
     raceId,
     card: cardView(getCard(raceId)),
     entriesOpen: sch.lobby !== null && sch.entriesOpen,
-    entriesOpenInSeconds: sch.lobby === null ? Math.max(0, Math.round(sch.nextPost - nowSec())) : 0,
-    entriesCloseInSeconds: Math.max(0, Math.round(closesAt - nowSec())),
-    postInSeconds: Math.max(0, Math.round(postTime(raceId) - nowSec())),
+    entriesOpenAfterCurrentRace: sch.lobby === null,
+    clockRunning: post !== null,
+    entriesCloseInSeconds: post === null ? null : Math.max(0, Math.round(post - ENTRY_LOCK - nowSec())),
+    postInSeconds: post === null ? null : Math.max(0, Math.round(post - nowSec())),
     entrants: entries.map((e) => ({ horse: e.name, owner: e.owner })),
     youAreEntered: uid ? entries.some((e) => e.uid === uid) : undefined,
+    yourTraitCards: uid ? draftView(getDraft(raceId, uid)) : "Pass the token to see the linked player's own three trait cards.",
     buildRules: { statBase: rules.statBase, statMax: rules.statMax, statPoints: rules.statPoints, stats: rules.stats, styles: rules.styles, efforts: rules.efforts, entryFee: ENTRY_FEE },
   };
 }
@@ -145,7 +147,7 @@ async function callTool(name: string, args: Record<string, unknown>, req: Reques
     }
     case "enter_race": {
       const p = await linked(args, req);
-      const sch = schedule();
+      const sch = await schedule();
       if (sch.lobby === null || !sch.entriesOpen) throw new ToolError("Entries for the next race aren't open right now. Check get_next_race for when they open.");
       const silk = p.lastBuild?.silk ?? SILKS[0][0];
       const trim = p.lastBuild?.trim ?? SILKS[0][1];
@@ -169,7 +171,7 @@ async function callTool(name: string, args: Record<string, unknown>, req: Reques
     }
     case "withdraw_from_race": {
       const p = await linked(args, req);
-      const sch = schedule();
+      const sch = await schedule();
       if (sch.lobby === null) throw new ToolError("There's no race open for entries right now.");
       try {
         await withdraw(p, sch.lobby);
@@ -180,7 +182,7 @@ async function callTool(name: string, args: Record<string, unknown>, req: Reques
     }
     case "get_results": {
       const p = await linked(args, req);
-      const sch = schedule();
+      const sch = await schedule();
       const r = await getResult(sch.lastFinished);
       const last = r
         ? { raceId: sch.lastFinished, name: getCard(sch.lastFinished).name, exhibition: r.exhibition, top3: r.res.order.slice(0, 3).map((lane, i) => ({ place: i + 1, horse: r.field[lane].name, owner: r.field[lane].owner })) }
