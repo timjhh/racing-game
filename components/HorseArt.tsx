@@ -170,18 +170,22 @@ function HorseArt({
           <path d="M70 28 L 82 36" stroke={silk} strokeWidth="4" strokeLinecap="round" />
           <circle cx="83" cy="37" r="2.2" fill="#f2c8a0" />
           <circle cx="74" cy="17" r="5.5" fill="#f2c8a0" stroke="#3b2a1a" strokeWidth="1" />
-          <path d="M68 16 C 68 9, 80 9, 80 15 L 84 16 L 68 17 Z" fill={trim} stroke="#3b2a1a" strokeWidth="1" />
-          <circle cx="74" cy="10.5" r="1.6" fill={silk} />
+          {!look?.hat && (
+            <g>
+              <path d="M68 16 C 68 9, 80 9, 80 15 L 84 16 L 68 17 Z" fill={trim} stroke="#3b2a1a" strokeWidth="1" />
+              <circle cx="74" cy="10.5" r="1.6" fill={silk} />
+            </g>
+          )}
           {look?.hat === "hat-top" && (
-            <g><rect x="69.5" y="1" width="9" height="8" rx="1" fill="#1d1d1f" /><rect x="66.5" y="8" width="15" height="2.4" rx="1.2" fill="#1d1d1f" /><rect x="69.5" y="6" width="9" height="1.8" fill="#c0392b" /></g>
+            <g><rect x="69.5" y="3" width="9" height="9" rx="1" fill="#1d1d1f" stroke="#3b2a1a" strokeWidth="0.6" /><rect x="66.5" y="11" width="15" height="2.4" rx="1.2" fill="#1d1d1f" /><rect x="69.5" y="8.6" width="9" height="1.8" fill="#c0392b" /></g>
           )}
           {look?.hat === "hat-crown" && (
-            <path d="M68.5 10 L 69 2 L 71.8 6 L 74 0.5 L 76.2 6 L 79 2 L 79.5 10 Z" fill="#f5c542" stroke="#a8740a" strokeWidth="0.8" />
+            <g><path d="M68.5 13.2 L 69 5 L 71.8 9 L 74 3.5 L 76.2 9 L 79 5 L 79.5 13.2 Z" fill="#f5c542" stroke="#a8740a" strokeWidth="0.8" /><circle cx="74" cy="11" r="1" fill="#e63946" /><circle cx="70.8" cy="11.4" r="0.7" fill="#2a9d8f" /><circle cx="77.2" cy="11.4" r="0.7" fill="#2a9d8f" /></g>
           )}
           {look?.hat === "hat-flower" && (
             <g>
               {[69, 74, 79].map((x) => (
-                <g key={x}><circle cx={x} cy="9" r="2.4" fill="#fff" stroke="#ddd" strokeWidth="0.4" /><circle cx={x} cy="9" r="1" fill="#f7c600" /></g>
+                <g key={x}><circle cx={x} cy={x === 74 ? 11 : 12.5} r="2.4" fill="#fff" stroke="#ddd" strokeWidth="0.4" /><circle cx={x} cy={x === 74 ? 11 : 12.5} r="1" fill="#f7c600" /></g>
               ))}
             </g>
           )}
