@@ -7,7 +7,10 @@ export const RACE_INTERVAL = Math.max(Number(process.env.RACE_INTERVAL_SECONDS) 
 export const RACE_WINDOW = 200; // seconds the track is live after post time
 export const ENTRY_LOCK = 15; // entries close this many seconds before post
 
-const SECRET = process.env.RACE_SECRET || "dev-secret-change-me";
+// RACE_SECRET keeps upcoming race cards unpredictable. Without it, derive one from the (private) database URL.
+const SECRET =
+  process.env.RACE_SECRET ||
+  (process.env.DATABASE_URL ? createHash("sha256").update(`race-secret:${process.env.DATABASE_URL}`).digest("hex") : "dev-secret-change-me");
 export const seedFor = (label: string) => createHmac("sha256", SECRET).update(label).digest("hex");
 export const hashOf = (s: string) => createHash("sha256").update(s).digest("hex");
 
