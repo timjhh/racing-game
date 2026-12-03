@@ -20,6 +20,7 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
   const [paying, setPaying] = useState(false);
   const [ready, setReady] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [total, setTotal] = useState<string | null>(null); // as Stripe formats it for this session
   const contactBox = useRef<HTMLDivElement>(null);
   const payBox = useRef<HTMLDivElement>(null);
   const live = useRef<{ sdk: StripeCheckoutElementsSdk; actions: StripeCheckoutLoadActionsSuccess; id: string } | null>(null);
@@ -34,6 +35,7 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
     teardown();
     setOpen(false);
     setReady(false);
+    setTotal(null);
     setPaying(false);
     setBusy(false);
   }
@@ -86,6 +88,7 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
         const loaded = await sdk.loadActions();
         if (loaded.type === "error") throw new Error(loaded.error.message);
         live.current = { sdk, actions: loaded.actions, id: d.id };
+        setTotal(loaded.actions.getSession().total.total.amount);
         await new Promise((r) => requestAnimationFrame(r)); // let the form's boxes render first
         if (contactBox.current) sdk.createContactDetailsElement().mount(contactBox.current);
         if (payBox.current) {
@@ -112,7 +115,7 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
         <div className="pack">
           <b>{card.label}</b>
           <span>${(card.cents / 100).toFixed(2)} · {card.pays}</span>
-          <button className="primary" disabled={!pay.card || busy} onClick={buyCard}>{pay.card ? (open ? "Paying…" : busy ? "Opening…" : "Buy") : "Coming soon"}</button>
+          <button className="primary" disabled={!pay.card || busy} onClick={buyCard}>{pay.card ? (open ? "Checkout open below" : busy ? "Opening…" : "Buy") : "Coming soon"}</button>
         </div>
         <div className="pack">
           <b>{crypto.label}</b>
@@ -124,14 +127,14 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
         <div className="embedded-checkout">
           <div className="embedded-head">
             <b>Pay for {card.label}</b>
-            <span>{"$" + (card.cents / 100).toFixed(2)}</span>
+            <span>{total ?? ""}</span>
           </div>
           <div className="embedded-body">
             <div ref={contactBox} />
             <div ref={payBox} />
             {!ready && <div className="muted small">Loading the payment form…</div>}
             <div className="embedded-actions">
-              <button className="primary" disabled={!ready || paying} onClick={payNow}>{paying ? "Paying…" : "Pay " + "$" + (card.cents / 100).toFixed(2)}</button>
+              <button className="primary" disabled={!ready || paying} onClick={payNow}>{paying ? "Paying…" : total ? "Pay " + total : "Pay"}</button>
               <button onClick={closeCheckout} disabled={paying}>Cancel</button>
             </div>
           </div>
