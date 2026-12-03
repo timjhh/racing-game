@@ -10,6 +10,7 @@ import { PACKS } from "./data";
 
 export type PaymentsConfig = {
   card: boolean; // Checkout (Link or card) is set up
+  publishableKey: string | null; // when set, Checkout opens inside the game instead of on Stripe's page
   testMode: true;
 };
 
@@ -28,20 +29,23 @@ export function paymentsConfig(): PaymentsConfig {
   } catch {
     key = null;
   }
+  const pk = process.env.STRIPE_PUBLISHABLE_KEY ?? "";
   return {
     card: !!key,
+    // The publishable key is meant for the browser. Only a sandbox one is accepted, to match the secret key.
+    publishableKey: key && /^pk_test_[A-Za-z0-9]+$/.test(pk) ? pk : null,
     testMode: true,
   };
 }
 
-async function stripeApi<T>(method: "GET" | "POST", path: string, params?: Record<string, string>): Promise<T> {
+async function stripeApi<T>(method: "GET" | "POST", path: string, params?: Record<string, string>, version?: string): Promise<T> {
   const key = stripeKey();
   if (!key) throw new Error("Carrot packs aren't set up yet.");
   const body = params ? new URLSearchParams(params).toString() : undefined;
   const url = `https://api.stripe.com/v1/${path}${method === "GET" && body ? `?${body}` : ""}`;
   const res = await fetch(url, {
     method,
-    headers: { Authorization: `Bearer ${key}`, ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
+    headers: { Authorization: `Bearer ${key}`, ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}), ...(version ? { "Stripe-Version": version } : {}) },
     body: method === "POST" ? body : undefined,
     cache: "no-store",
   });
@@ -53,6 +57,7 @@ async function stripeApi<T>(method: "GET" | "POST", path: string, params?: Recor
 type CheckoutSession = {
   id: string;
   url: string | null;
+  client_secret?: string | null;
   livemode: boolean;
   payment_status: string;
   amount_total: number | null;
@@ -61,10 +66,9 @@ type CheckoutSession = {
   metadata: Record<string, string>;
 };
 
-/** A Checkout page for the 50 cent pack. Link shows up there when it's on in the sandbox's payment methods. */
-export async function createCardCheckout(uid: string, origin: string): Promise<string> {
+function packParams(uid: string): Record<string, string> {
   const pack = PACKS.card;
-  const s = await stripeApi<CheckoutSession>("POST", "checkout/sessions", {
+  return {
     mode: "payment",
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": "usd",
@@ -75,6 +79,31 @@ export async function createCardCheckout(uid: string, origin: string): Promise<s
     "metadata[uid]": uid,
     "metadata[pack]": "card",
     "metadata[carrots]": String(pack.carrots),
+  };
+}
+
+/** Embedded Checkout for the 50 cent pack: Stripe's own payment form inside the game, so the buyer never leaves the page.
+ *  Cards finish in place; a payment method that has to visit its bank comes back through return_url. */
+export async function createEmbeddedCheckout(uid: string, origin: string): Promise<{ id: string; clientSecret: string }> {
+  const s = await stripeApi<CheckoutSession>(
+    "POST",
+    "checkout/sessions",
+    {
+      ...packParams(uid),
+      ui_mode: "embedded_page",
+      redirect_on_completion: "if_required",
+      return_url: `${origin}/api/buy/return?session_id={CHECKOUT_SESSION_ID}`,
+    },
+    "2026-11-18.endive",
+  );
+  if (!s.client_secret) throw new Error("Stripe didn't return a checkout form.");
+  return { id: s.id, clientSecret: s.client_secret };
+}
+
+/** A Checkout page for the 50 cent pack (used when no publishable key is set). Link shows up there when it's on in the sandbox's payment methods. */
+export async function createCardCheckout(uid: string, origin: string): Promise<string> {
+  const s = await stripeApi<CheckoutSession>("POST", "checkout/sessions", {
+    ...packParams(uid),
     success_url: `${origin}/api/buy/return?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/?buy=cancelled`,
   });

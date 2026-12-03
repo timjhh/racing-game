@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { loadStripe, type StripeEmbeddedCheckout } from "@stripe/stripe-js";
 import HorseArt from "./HorseArt";
 import Wallet from "./Wallet";
 import { GameState, Look } from "./types";
@@ -13,12 +14,59 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
   const card = state.rules.packs.find((p) => p.id === "card")!;
   const crypto = state.rules.packs.find((p) => p.id === "crypto")!;
 
+  // In-game checkout: Stripe's form opens right here in the carrot shop, and the carrots land without leaving the page.
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const live = useRef<StripeEmbeddedCheckout | null>(null);
+
+  function closeCheckout() {
+    live.current?.destroy();
+    live.current = null;
+    setOpen(false);
+    setBusy(false);
+  }
+  useEffect(() => () => live.current?.destroy(), []);
+
+  async function confirm(id: string) {
+    for (let i = 0; i < 6; i++) {
+      const d = await fetch("/api/buy/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: id }) })
+        .then((r) => r.json())
+        .catch(() => ({ ok: false }));
+      if (d.ok) return true;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    return false;
+  }
+
   async function buyCard() {
     setBusy(true);
     setErr(null);
+    setDone(null);
     const r = await fetch("/api/buy/checkout", { method: "POST" });
     const d = await r.json();
-    if (d.ok && d.url) window.location.href = d.url;
+    if (d.ok && d.embedded && pay.publishableKey) {
+      try {
+        const stripe = await loadStripe(pay.publishableKey);
+        if (!stripe) throw new Error("Couldn't load Stripe.");
+        live.current?.destroy();
+        setOpen(true);
+        const checkout = await stripe.createEmbeddedCheckoutPage({
+          clientSecret: d.clientSecret,
+          onComplete: async () => {
+            const ok = await confirm(d.id);
+            closeCheckout();
+            setDone(ok ? `🥕 ${card.carrots.toLocaleString()} carrots added. Thanks!` : "Payment received. Your carrots will show up in a moment.");
+            refresh();
+          },
+        });
+        live.current = checkout;
+        if (holder.current) checkout.mount(holder.current);
+      } catch (e) {
+        closeCheckout();
+        setErr((e as Error).message || "Couldn't open checkout.");
+      }
+    } else if (d.ok && d.url) window.location.href = d.url;
     else {
       setErr(d.error ?? "Couldn't start checkout.");
       setBusy(false);
@@ -33,7 +81,7 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
         <div className="pack">
           <b>{card.label}</b>
           <span>${(card.cents / 100).toFixed(2)} · {card.pays}</span>
-          <button className="primary" disabled={!pay.card || busy} onClick={buyCard}>{pay.card ? (busy ? "Opening…" : "Buy") : "Coming soon"}</button>
+          <button className="primary" disabled={!pay.card || busy} onClick={buyCard}>{pay.card ? (open ? "Paying…" : busy ? "Opening…" : "Buy") : "Coming soon"}</button>
         </div>
         <div className="pack">
           <b>{crypto.label}</b>
@@ -41,6 +89,16 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
           <Wallet state={state} refresh={refresh} />
         </div>
       </div>
+      {open && (
+        <div className="embedded-checkout">
+          <div className="embedded-head">
+            <b>Pay for {card.label}</b>
+            <button onClick={closeCheckout}>Cancel</button>
+          </div>
+          <div ref={holder} />
+        </div>
+      )}
+      {done && <div className="small">{done}</div>}
       {err && <div className="muted small">{err}</div>}
       {pay.testMode && <p className="muted small">Test mode: no real money moves. Cards: use Stripe&apos;s test card 4242 4242 4242 4242. Crypto: test dollars on Tempo&apos;s test network, worth nothing.</p>}
     </div>

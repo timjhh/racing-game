@@ -9,6 +9,7 @@
     "sim": "tsx scripts/sim-check.ts"
   },
   "dependencies": {
+    "@stripe/stripe-js": "10.5.0",
     "mppx": "0.22.7",
     "next": "16.5.0",
     "react": "19.3.1",
