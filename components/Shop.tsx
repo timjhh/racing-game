@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import HorseArt from "./HorseArt";
 import Wallet from "./Wallet";
 import { GameState, Look } from "./types";
@@ -50,7 +50,41 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
 export function TackShop({ state, refresh }: { state: GameState; refresh: () => void }) {
   const p = state.player;
   const [err, setErr] = useState<string | null>(null);
+  // Wear and take off change the horse at once; the save runs after, and a failed save puts the old look back.
+  const [pending, setPending] = useState<Look | null>(null);
+  const seq = useRef(0);
+  const look = pending ?? p.look;
   const [preview, setPreview] = useState<Look>(p.look);
+  useEffect(() => {
+    if (pending && sameLook(pending, p.look)) setPending(null);
+  }, [pending, p.look]);
+
+  async function wear(slot: keyof Look, id: string | null) {
+    const before = look;
+    const next = { ...look, [slot]: id } as Look;
+    const mine = ++seq.current;
+    setPending(next);
+    setPreview(next);
+    setErr(null);
+    let ok = false;
+    let error = "Couldn't save that. Try again.";
+    try {
+      const r = await fetch("/api/shop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "wear", slot, id }) });
+      const d = await r.json();
+      ok = !!d.ok;
+      if (!ok && d.error) error = d.error;
+    } catch {
+      ok = false;
+    }
+    if (mine !== seq.current) return; // a newer click has taken over
+    if (ok) refresh();
+    else {
+      setPending(sameLook(before, p.look) ? null : before);
+      setPreview(before);
+      setErr(error);
+    }
+  }
+
   async function act(body: object) {
     const r = await fetch("/api/shop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json();
@@ -70,12 +104,12 @@ export function TackShop({ state, refresh }: { state: GameState; refresh: () => 
         <ul className="tack-list">
           {state.rules.cosmetics.map((c) => {
             const owned = p.owned.includes(c.id);
-            const worn = p.look[c.slot] === c.id;
+            const worn = look[c.slot] === c.id;
             return (
-              <li key={c.id} onMouseEnter={() => setPreview({ ...p.look, [c.slot]: c.id })} onMouseLeave={() => setPreview(p.look)}>
+              <li key={c.id} onMouseEnter={() => setPreview({ ...look, [c.slot]: c.id })} onMouseLeave={() => setPreview(look)}>
                 <span>{c.emoji} {c.name}</span>
                 {owned ? (
-                  <button onClick={() => act({ action: "wear", slot: c.slot, id: worn ? null : c.id })}>{worn ? "Take off" : "Wear"}</button>
+                  <button onClick={() => wear(c.slot, worn ? null : c.id)}>{worn ? "Take off" : "Wear"}</button>
                 ) : (
                   <button disabled={p.balance < c.price} onClick={() => act({ action: "buy", id: c.id })}>🥕 {c.price.toLocaleString()}</button>
                 )}
@@ -88,6 +122,11 @@ export function TackShop({ state, refresh }: { state: GameState; refresh: () => 
       <p className="muted small">Your horse wears these in every race you enter.</p>
     </details>
   );
+}
+
+function sameLook(a: Look, b: Look) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Look>;
+  return [...keys].every((k) => (a[k] ?? null) === (b[k] ?? null));
 }
 
 export function Progress({ state }: { state: GameState }) {
