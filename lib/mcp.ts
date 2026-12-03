@@ -40,7 +40,7 @@ const TOOLS = [
   {
     name: "get_next_race",
     title: "Get the next race",
-    description: "The next race: distance, ground, weather, twist, when entries close (null until the first horse enters and starts the clock), who's entered, and the rules for a build. With the token it also shows the linked player's own three trait cards: every player is dealt a different hand, and one card is a prop the horse carries.",
+    description: "The next race: distance, ground, weather, twist, when entries close (null until the first horse enters and starts the clock), who's entered, and the rules for a build. With the token it also shows the linked player's own three trait cards (every player is dealt a different hand, and one card is a prop the horse carries) and any streak: a horse that finishes top three in a trophy race keeps all its cards for the next race and adds a new one, until it finishes fourth or worse.",
     inputSchema: { type: "object", properties: { ...tokenProp } },
   },
   {
@@ -109,7 +109,8 @@ function playerView(p: Player) {
   };
 }
 
-async function nextRace(uid?: string) {
+async function nextRace(p?: Player | null) {
+  const uid = p?.uid;
   const sch = await schedule();
   const raceId = sch.lobby ?? sch.raceId + 1;
   const entries = sch.lobby !== null ? await store().getEntries(raceId) : [];
@@ -124,7 +125,12 @@ async function nextRace(uid?: string) {
     postInSeconds: post === null ? null : Math.max(0, Math.round(post - nowSec())),
     entrants: entries.map((e) => ({ horse: e.name, owner: e.owner })),
     youAreEntered: uid ? entries.some((e) => e.uid === uid) : undefined,
-    yourTraitCards: uid ? draftView(getDraft(raceId, uid)) : "Pass the token to see the linked player's own three trait cards.",
+    yourTraitCards: p ? draftView(getDraft(raceId, p.uid, p.streak?.cards)) : "Pass the token to see the linked player's own three trait cards.",
+    yourStreak: p
+      ? p.streak
+        ? { races: p.streak.races, carriedCards: draftView(p.streak.cards), note: "The horse keeps these cards and adds the one you pick, while it finishes top three in trophy races." }
+        : null
+      : undefined,
     buildRules: { statBase: rules.statBase, statMax: rules.statMax, statPoints: rules.statPoints, stats: rules.stats, styles: rules.styles, efforts: rules.efforts, entryFee: ENTRY_FEE },
   };
 }
@@ -143,7 +149,7 @@ async function callTool(name: string, args: Record<string, unknown>, req: Reques
       return playerView(await linked(args, req));
     case "get_next_race": {
       const p = await playerForToken(args.token ?? bearer(req));
-      return nextRace(p?.uid);
+      return nextRace(p);
     }
     case "enter_race": {
       const p = await linked(args, req);

@@ -19,7 +19,16 @@ export type Build = {
   style: Style;
   plan: [Effort, Effort, Effort]; // effort for each third of the race
   coat?: number; // index into the coat colours the horse is drawn with
+  carried?: TraitId[]; // cards kept from a streak of top-three trophy finishes, oldest first (set by the server)
 };
+
+// A horse on a streak keeps every card it picked and adds one more each race, up to this many in all.
+export const MAX_CARDS = 5;
+/** Every card a horse races with: the ones its streak carries plus this race's pick. */
+export const cardsOf = (b: { trait: TraitId; carried?: TraitId[] }): TraitId[] => [...(b.carried ?? []), b.trait];
+/** The prop drawn on the horse: its newest one. */
+export const shownProp = (b: { trait: TraitId; carried?: TraitId[] }): TraitId | null =>
+  [...cardsOf(b)].reverse().find((t) => TRAITS[t]?.prop) ?? null;
 
 export const COAT_COUNT = 7;
 
@@ -86,20 +95,22 @@ function propSuits(card: Card, t: TraitId) {
   }
 }
 
-/** A player's hand for one race: two traits and one prop, drawn from their own seed. */
-export function drawCards(card: Card, seed: string): TraitId[] {
+/** A player's hand for one race: two traits and one prop, drawn from their own seed. Cards the horse
+ *  already carries from a streak are left out, so it never draws the same one twice. */
+export function drawCards(card: Card, seed: string, exclude: TraitId[] = []): TraitId[] {
   const r = makeRng(seed);
-  const traits = shuffle(r, PLAIN_TRAIT_IDS).slice(0, 2);
-  const prop = weighted<TraitId>(r, PROP_IDS.map((t) => [t, propSuits(card, t) ? 3 : 1] as [TraitId, number]));
+  const traits = shuffle(r, PLAIN_TRAIT_IDS.filter((t) => !exclude.includes(t))).slice(0, 2);
+  const prop = weighted<TraitId>(r, PROP_IDS.filter((t) => !exclude.includes(t)).map((t) => [t, propSuits(card, t) ? 3 : 1] as [TraitId, number]));
   return shuffle(r, [...traits, prop]);
 }
 
-/** Stats a horse actually races with: its points plus any stat prop it carries. */
-export function raceStats(b: { stats: Partial<Record<string, number>>; trait: TraitId }): Stats {
+/** Stats a horse actually races with: its points plus any stat props it carries (each one only once). */
+export function raceStats(b: { stats: Partial<Record<string, number>>; trait: TraitId; carried?: TraitId[] }): Stats {
   const s = normStats(b.stats);
-  if (b.trait === "horseshoes") s.grit += PROP_BOOST;
-  if (b.trait === "bedazzler") s.whimsy += PROP_BOOST;
-  if (b.trait === "poster") s.spirit += PROP_BOOST;
+  const cards = cardsOf(b);
+  if (cards.includes("horseshoes")) s.grit += PROP_BOOST;
+  if (cards.includes("bedazzler")) s.whimsy += PROP_BOOST;
+  if (cards.includes("poster")) s.spirit += PROP_BOOST;
   return s;
 }
 
@@ -157,6 +168,7 @@ export function aiHorses(count: number, card: Card): Runner[] {
 
 type State = {
   b: Runner;
+  cards: Set<TraitId>;
   s: Stats;
   top: number;
   accel: number;
@@ -183,7 +195,8 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
 
   const st: State[] = field.map((b) => {
     const s = raceStats(b);
-    const has = (t: TraitId) => b.trait === t;
+    const cards = new Set(cardsOf(b));
+    const has = (t: TraitId) => cards.has(t);
     // Spirit is top speed and stamina; Whimsy is handling and acceleration.
     let top = 16.5 + s.spirit * 0.004;
     let penalty = 1 - goingSpeed[card.going];
@@ -208,7 +221,7 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
     if (has("rocket")) accel *= 1.5;
     if (has("springs") && firmish) accel *= 1.3;
     const energyMax = 70 + s.spirit * 1.0 + (has("ironlungs") ? 30 : 0);
-    return { b, s, top, accel, energy: energyMax, energyMax, d: 0, v: 0, finish: 0, spentAnnounced: false, drafted: false, lastEffort: b.plan[0], fed: false };
+    return { b, cards, s, top, accel, energy: energyMax, energyMax, d: 0, v: 0, finish: 0, spentAnnounced: false, drafted: false, lastEffort: b.plan[0], fed: false };
   });
 
   const events: RaceEvent[] = [];
@@ -239,7 +252,7 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
     st.forEach((x, lane) => {
       if (x.finish) return;
       const b = x.b;
-      const has = (tr: TraitId) => b.trait === tr;
+      const has = (tr: TraitId) => x.cards.has(tr);
       const p = x.d / dist;
       const third = p < 1 / 3 ? 0 : p < 2 / 3 ? 1 : 2;
       const effort = b.plan[third];

@@ -296,7 +296,7 @@ function LiveBoard({ race, view }: { race: RaceData; view: View }) {
             <li key={s.lane} className={rn.you ? "you" : ""}>
               <span className="pos">{i + 1}</span>
               <span className="silk" style={{ background: `linear-gradient(135deg, ${rn.silk} 0 55%, ${rn.trim} 55% 100%)` }} />
-              <span className="hname" title={`${rn.owner} · ${rn.style} · ${rn.trait} · ${rn.plan.join("/")}`}>{rn.name}</span>
+              <span className="hname" title={`${rn.owner} · ${rn.style} · ${rn.trait} · ${rn.plan.join("/")}`}>{rn.name}{(rn.cards ?? 1) > 1 ? ` 🔥${rn.cards}` : ""}</span>
               {s.done ? <span className="time">{fmtTime(s.time)}</span> : (
                 <span className="energy" title="Energy left"><span style={{ width: `${view.energy[s.lane]}%` }} className={view.energy[s.lane] < 15 ? "low" : ""} /></span>
               )}

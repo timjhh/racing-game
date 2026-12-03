@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { simulate, Card as EngineCard, Runner } from "@/lib/engine";
+import { simulate, Card as EngineCard, Runner, MAX_CARDS } from "@/lib/engine";
 import { SILKS } from "@/lib/data";
 import { BuildIn, GameState, Stats, fmtClock, fmtTime } from "./types";
 import { Silk } from "./Silk";
@@ -35,6 +35,12 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
   const [msg, setMsg] = useState<string | null>(null);
   const [askSignup, setAskSignup] = useState(false);
   const broke = !entered && state.player.balance < rules.entryFee;
+  // Cards the horse keeps from a streak of top-three finishes. The pick this race is added on top.
+  const streak = state.player.streak;
+  const carried = streak?.cards ?? [];
+  const pick = lobby.myDraft.find((d) => d.id === build.trait);
+  const allCards = [...carried, ...(pick ? [pick] : [])];
+  const shownProp = [...allCards].reverse().find((d) => d.prop)?.id;
   const [now, setNow] = useState(Date.now() / 1000 + offset);
 
   useEffect(() => {
@@ -66,13 +72,13 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
       raceId: c.raceId, name: c.name, distance: c.distance, going: c.going as EngineCard["going"],
       weather: c.weather.id as EngineCard["weather"], twist: c.twist.id as EngineCard["twist"],
     };
-    const runner = { ...build, owner: "you", enteredAt: 0 } as unknown as Runner;
+    const runner = { ...build, carried: carried.map((d) => d.id), owner: "you", enteredAt: 0 } as unknown as Runner;
     const res = simulate(card, [runner], { record: true });
     const spentEv = res.events.find((e) => e.kind === "spent");
     let spentAt: number | null = null;
     if (spentEv && res.frames) spentAt = res.frames[Math.min(res.frames.length - 1, Math.round(spentEv.t / 0.5))][0];
     return { time: res.duration, spentAt };
-  }, [build, lobby.card]);
+  }, [build, lobby.card, carried]);
 
   async function submit() {
     setBusy(true);
@@ -147,10 +153,10 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
           <h3>🐴 Pony up</h3>
           <div className="preview">
             <div className="preview-stage">
-              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} look={state.player.look} name={build.name || "Your horse"} size={170} prop={lobby.myDraft.find((d) => d.id === build.trait)?.prop ? build.trait : undefined} running={!!lobby.myDraft.find((d) => d.id === build.trait)?.prop} />
+              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} look={state.player.look} name={build.name || "Your horse"} size={170} prop={shownProp} running={!!shownProp} />
             </div>
             <div className="preview-name">{build.name.trim() || "Unnamed foal"}</div>
-            <div className="preview-sub">{build.style} · {lobby.myDraft.find((d) => d.id === build.trait)?.name} · {build.plan.map((p) => EFFORT_NAMES[p]).join(" → ")}</div>
+            <div className="preview-sub">{build.style} · {allCards.map((d) => d.name).join(" + ")} · {build.plan.map((p) => EFFORT_NAMES[p]).join(" → ")}</div>
           </div>
           <label className="field">
             <span>Horse name</span>
@@ -189,8 +195,25 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
             ))}
           </div>
 
+          {streak && carried.length > 0 && (
+            <div className="field streak">
+              <span>🔥 {streak.races}-race streak: your horse keeps these cards</span>
+              <div className="cards carried">
+                {carried.map((d) => (
+                  <div key={d.id} className={`tcard kept ${d.prop ? "prop" : ""}`}>
+                    {d.prop && <em className="prop-tag">{d.emoji} Prop</em>}
+                    <b>{d.name}</b><span>{d.text}</span>
+                  </div>
+                ))}
+              </div>
+              <span className="muted small">
+                Finish top three in a trophy race and it keeps them all, plus the card you pick below. Fourth or worse and they go back in the deck.
+                {carried.length >= MAX_CARDS - 1 ? ` Your horse is carrying all it can, so ${carried[0].name} drops off if the streak goes on.` : ""}
+              </span>
+            </div>
+          )}
           <div className="field">
-            <span>Trait card (your own hand for this race: two traits and a prop your horse carries)</span>
+            <span>{carried.length ? "Add a card (your own hand for this race: two traits and a prop)" : "Trait card (your own hand for this race: two traits and a prop your horse carries)"}</span>
             <div className="cards">
               {lobby.myDraft.map((d) => (
                 <button key={d.id} className={`tcard ${d.prop ? "prop" : ""} ${build.trait === d.id ? "on" : ""}`} onClick={() => setBuild({ ...build, trait: d.id })}>

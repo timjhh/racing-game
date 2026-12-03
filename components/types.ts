@@ -32,7 +32,7 @@ export type GameState = {
   lobby: {
     raceId: number; postTime: number | null; closesAt: number | null; open: boolean; card: CardView; myDraft: TraitCard[];
     entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; you: boolean }[];
-    myEntry: (BuildIn & { look?: Look }) | null;
+    myEntry: (BuildIn & { look?: Look; carried?: string[] }) | null;
   } | null;
   nextPost: number | null;
   last: {
@@ -46,10 +46,11 @@ export type GameState = {
       raceId: number; horse: string; status: string; place?: number; field?: number; prize?: number; exhibition?: boolean;
       fee?: number; trophy?: "gold" | "silver" | "bronze"; xp?: number;
     }[];
-    totals: { races: number; wins: number; podiums: number; prizes: number; xp?: number; gold?: number; silver?: number; bronze?: number };
+    totals: { races: number; wins: number; podiums: number; prizes: number; xp?: number; gold?: number; silver?: number; bronze?: number; bestStreak?: number };
     lastBuild: BuildIn | null;
     signupCarrots: number; owned: string[]; look: Look; badges: { id: string; at: number }[];
     xp: number; level: number; levelFloor: number; levelNext: number;
+    streak: { races: number; cards: TraitCard[] } | null;
     payId: string | null;
     agents: { id: string; name: string; at: number }[];
     google: { name: string | null; email: string | null } | null;
@@ -59,7 +60,7 @@ export type GameState = {
 export type RaceData = {
   raceId: number; postTime: number; raceWindow: number; frameStep: number; exhibition: boolean; card: CardView;
   empty?: boolean;
-  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; you: boolean; stats: Stats; trait: string; prop: string | null; style: string; plan: string[] }[];
+  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; you: boolean; stats: Stats; trait: string; cards?: number; prop: string | null; style: string; plan: string[] }[];
   frames: number[][]; energy: number[][];
   events: { t: number; lane: number; kind: string; text: string }[];
   order: number[]; times: number[]; duration: number;

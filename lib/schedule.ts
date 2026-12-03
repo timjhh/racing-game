@@ -22,8 +22,10 @@ export const hashOf = (s: string) => createHash("sha256").update(s).digest("hex"
 
 export const nowSec = () => Date.now() / 1000;
 export const getCard = (raceId: number): Card => makeCard(raceId, seedFor(`card:${raceId}`));
-/** The three trait cards one player is dealt for one race. Everyone gets their own hand. */
-export const getDraft = (raceId: number, uid: string): TraitId[] => drawCards(getCard(raceId), seedFor(`draft:${raceId}:${uid}`));
+/** The three trait cards one player is dealt for one race. Everyone gets their own hand, minus any cards
+ *  their horse already carries from a streak. */
+export const getDraft = (raceId: number, uid: string, carried: TraitId[] = []): TraitId[] =>
+  drawCards(getCard(raceId), seedFor(`draft:${raceId}:${uid}`), carried);
 
 /** When a race's gates open, or null if its clock never started (nobody entered). */
 export async function postTime(raceId: number): Promise<number | null> {

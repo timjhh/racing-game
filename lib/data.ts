@@ -153,6 +153,7 @@ export function cleanLook(look: unknown, owned: string[]): Look {
 export type Totals = {
   races: number; wins: number; podiums: number; prizes: number;
   xp?: number; gold?: number; silver?: number; bronze?: number; rainWins?: number; longWins?: number;
+  bestStreak?: number; // most trophy races in a row finished in the top three
 };
 export const BADGES: { id: string; name: string; emoji: string; text: string; test: (t: Totals) => boolean }[] = [
   { id: "first-race", name: "Out of the gate", emoji: "🐴", text: "Ran your first race.", test: (t) => t.races >= 1 },
@@ -163,4 +164,6 @@ export const BADGES: { id: string; name: string; emoji: string; text: string; te
   { id: "mudlark", name: "Mudlark", emoji: "🌧️", text: "Won a trophy race in the rain.", test: (t) => (t.rainWins ?? 0) >= 1 },
   { id: "stayer", name: "Long hauler", emoji: "🛤️", text: "Won a trophy race over 2400m.", test: (t) => (t.longWins ?? 0) >= 1 },
   { id: "podium-10", name: "Podium regular", emoji: "🎖️", text: "Finished top three 10 times.", test: (t) => t.podiums >= 10 },
+  { id: "streak-3", name: "On a roll", emoji: "🔥", text: "Finished top three in 3 trophy races in a row.", test: (t) => (t.bestStreak ?? 0) >= 3 },
+  { id: "streak-5", name: "Full saddlebags", emoji: "🧳", text: "Kept a streak going for 5 trophy races.", test: (t) => (t.bestStreak ?? 0) >= 5 },
 ];

@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "crypto";
 import { BADGES, COSMETICS, CosmeticSlot, ENTRY_FEE, MAX_FIELD, MIN_FOR_PRIZES, XP, cleanLook } from "./data";
-import { Build, RaceResult, Runner, aiHorses, simulate, validateBuild } from "./engine";
+import { Build, MAX_CARDS, RaceResult, Runner, aiHorses, cardsOf, simulate, validateBuild } from "./engine";
 import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, nowSec, postTime, schedule, startClock, stopClock } from "./schedule";
 import { Entry, Player, store } from "./store";
 
@@ -148,11 +148,13 @@ export async function getResult(raceId: number): Promise<FullResult | null> {
 
 async function settle(p: Player): Promise<boolean> {
   let changed = false;
+  const streakNews: string[] = [];
   const refund = (h: Player["history"][number]) => {
     h.status = "refunded";
     if (h.fee) p.balance += h.fee;
   };
-  const pending = p.history.filter((h) => h.status === "entered");
+  // Oldest first, so a streak builds in race order.
+  const pending = p.history.filter((h) => h.status === "entered").sort((a, b) => a.raceId - b.raceId);
   const sch = pending.length ? await schedule() : null;
   for (const h of pending) {
     // Still waiting in the lobby or on the track.
@@ -178,6 +180,19 @@ async function settle(p: Player): Promise<boolean> {
     } else {
       h.status = "done";
       // Bots never run in trophy races, so places count only real entrants.
+      const ran = r.field[lane];
+      if (place <= 3) {
+        // Top three keeps the streak going: the horse keeps every card it raced with, up to MAX_CARDS in all
+        // next time (the oldest falls off when it's full).
+        const races = (p.streak?.races ?? 0) + 1;
+        p.streak = { cards: cardsOf(ran).slice(-(MAX_CARDS - 1)), races };
+        p.totals.bestStreak = Math.max(p.totals.bestStreak ?? 0, races);
+        if (races >= 2)
+          streakNews.push(`🔥 ${ran.name} is on a ${races}-race streak and carries ${p.streak.cards.length} cards into the next race.`);
+      } else if (p.streak) {
+        if (p.streak.races >= 2) streakNews.push(`💨 ${ran.name}'s ${p.streak.races}-race streak ends, and its cards go back in the deck.`);
+        delete p.streak;
+      }
       if (place <= 3) {
         const card = getCard(h.raceId);
         h.trophy = (["gold", "silver", "bronze"] as const)[place - 1];
@@ -195,6 +210,7 @@ async function settle(p: Player): Promise<boolean> {
     p.totals.xp = (p.totals.xp ?? 0) + xp;
   }
   if (awardBadges(p)) changed = true;
+  for (const text of streakNews) await store().addChat({ nickname: "Paddock", kind: "system", at: nowSec(), text });
   return changed;
 }
 
@@ -204,7 +220,8 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   const sch = await schedule(true);
   if (sch.lobby !== raceId || !sch.entriesOpen) throw new Error("Entries are closed for that race.");
   const card = getCard(raceId);
-  const err = validateBuild(build, getDraft(raceId, p.uid));
+  const carried = p.streak?.cards ?? [];
+  const err = validateBuild(build, getDraft(raceId, p.uid, carried));
   if (err) throw new Error(err);
   const s = store();
   const entries = await s.getEntries(raceId);
@@ -217,6 +234,7 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
     name: build.name.trim(), silk: build.silk, trim: build.trim, stats: { grit: build.stats.grit, whimsy: build.stats.whimsy, spirit: build.stats.spirit },
     trait: build.trait, style: build.style, plan: [...build.plan] as Build["plan"],
     ...(build.coat !== undefined ? { coat: build.coat } : {}),
+    ...(carried.length ? { carried: [...carried] } : {}),
   };
   const look = cleanLook(p.look, p.owned ?? []);
   const entry: Entry = { ...clean, uid: p.uid, owner: p.nickname, enteredAt: existing?.enteredAt ?? nowSec(), fee, ...(Object.keys(look).length ? { look } : {}) };
@@ -232,7 +250,8 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
     const h = p.history.find((x) => x.raceId === raceId);
     if (h) h.horse = clean.name;
   }
-  p.lastBuild = clean;
+  const { carried: _carried, ...lastBuild } = clean;
+  p.lastBuild = lastBuild;
   await s.savePlayer(p);
   return entry;
 }

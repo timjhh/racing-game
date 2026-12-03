@@ -31,9 +31,9 @@ export async function GET() {
       closesAt: sch.lobbyPost === null ? null : sch.lobbyPost - ENTRY_LOCK,
       open: sch.entriesOpen,
       card: cardView(getCard(sch.lobby)),
-      myDraft: draftView(getDraft(sch.lobby, uid)),
+      myDraft: draftView(getDraft(sch.lobby, uid, player.streak?.cards)),
       entrants: entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, look: e.look ?? {}, you: e.uid === uid })),
-      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, look: mine.look ?? {}, stats: normStats(mine.stats), trait: mine.trait, style: mine.style, plan: mine.plan } : null,
+      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, look: mine.look ?? {}, stats: normStats(mine.stats), trait: mine.trait, carried: mine.carried ?? [], style: mine.style, plan: mine.plan } : null,
     };
   }
 
@@ -64,6 +64,7 @@ export async function GET() {
       totals: player.totals, lastBuild: player.lastBuild ?? null,
       signupCarrots: player.signupBonus ? 0 : SIGNUP_BONUS, owned: player.owned ?? [], look: player.look ?? {}, badges: player.badges ?? [],
       xp: xpOf, level: levelFor(xpOf), levelFloor: xpForLevel(levelFor(xpOf)), levelNext: xpForLevel(levelFor(xpOf) + 1),
+      streak: player.streak ? { races: player.streak.races, cards: draftView(player.streak.cards) } : null,
       payId: player.payId ?? null,
       agents: agentList(player),
       google: player.google ? { name: player.google.name ?? null, email: player.google.email ?? null } : null,

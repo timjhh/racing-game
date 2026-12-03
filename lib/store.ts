@@ -2,7 +2,7 @@
 // DATABASE_URL is set, Upstash Redis (or Vercel KV) when its env vars are set, and an in-memory store
 // otherwise (fine for local dev, not shared across serverless instances).
 import type { Build, Runner } from "./engine";
-import type { Look, Totals } from "./data";
+import type { Look, Totals, TraitId } from "./data";
 
 export type Entry = Runner & { uid: string; fee: number; look?: Look };
 
@@ -37,6 +37,9 @@ export type Player = {
   payId?: string; // public id other people or agents can pay carrots to
   google?: { sub: string; email?: string; name?: string };
   signupBonus?: boolean; // got the one-time carrots for signing in with Google
+  // A streak of top-three finishes in trophy races. The horse keeps these cards into its next race;
+  // finishing fourth or worse in a trophy race ends it. Exhibitions and withdrawals leave it alone.
+  streak?: { cards: TraitId[]; races: number };
   purchases?: { key: string; carrots: number; via: string; at: number }[];
   linkCode?: { code: string; expires: number }; // the one agent link code that's open right now
   agents?: { id: string; name: string; at: number; hash: string }[]; // AI agents linked to this player
