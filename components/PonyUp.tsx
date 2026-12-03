@@ -88,7 +88,8 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     setBusy(false);
     if (!d.ok) return setMsg(d.error);
     setEditing(false);
-    setMsg(entered ? "Entry updated." : "You're in! Wait in the lobby for the gates to open.");
+    // The lobby already shows the horse, so a fresh entry needs no extra note.
+    setMsg(entered ? "Entry updated." : null);
     refresh();
   }
   async function withdraw() {
