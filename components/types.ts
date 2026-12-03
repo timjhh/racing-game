@@ -48,7 +48,7 @@ export type GameState = {
     }[];
     totals: { races: number; wins: number; podiums: number; prizes: number; xp?: number; gold?: number; silver?: number; bronze?: number };
     lastBuild: BuildIn | null;
-    freeRace: boolean; owned: string[]; look: Look; badges: { id: string; at: number }[];
+    owned: string[]; look: Look; badges: { id: string; at: number }[];
     xp: number; level: number; levelFloor: number; levelNext: number;
     payId: string | null;
     agents: { id: string; name: string; at: number }[];

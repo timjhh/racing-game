@@ -28,7 +28,7 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
   return (
     <div className="panel shop" id="carrots">
       <div className="eyebrow">🥕 Carrot shop {pay.testMode && <span className="tag">test mode</span>}</div>
-      <p className="muted small">Carrots pay race entries and tack-shop items. {state.player.freeRace ? "Your first race is free." : ""} Carrots can&apos;t be cashed out.</p>
+      <p className="muted small">Carrots pay race entries and tack-shop items. New players start with 1,000 free carrots. Carrots can&apos;t be cashed out.</p>
       <div className="packs">
         <div className="pack">
           <b>{card.label}</b>

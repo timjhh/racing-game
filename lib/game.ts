@@ -7,8 +7,9 @@ import { Build, RaceResult, Runner, aiHorses, simulate, validateBuild } from "./
 import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, nowSec, postTime, schedule, startClock, stopClock } from "./schedule";
 import { Entry, Player, store } from "./store";
 
-export const START_BALANCE = 0;
-const ECONOMY_VERSION = 2;
+// New players start with 1,000 free carrots (ten races at 100 each); after that they buy more.
+export const START_BALANCE = 1000;
+const ECONOMY_VERSION = 3;
 
 const UID_COOKIE = "rg_uid";
 export async function currentUid(): Promise<string> {
@@ -40,7 +41,6 @@ export async function loadPlayer(uid: string): Promise<Player> {
       history: [],
       totals: { races: 0, wins: 0, podiums: 0, prizes: 0, xp: 0 },
       v: ECONOMY_VERSION,
-      freeRaceUsed: false,
       owned: [],
       look: {},
       badges: [],
@@ -49,11 +49,12 @@ export async function loadPlayer(uid: string): Promise<Player> {
   }
   let changed = false;
   if ((p.v ?? 1) < ECONOMY_VERSION) {
-    // Play carrots from the free-play days don't carry over into bought carrots. Records stay, and
-    // everyone gets their free race.
+    // Play carrots from the free-play days don't carry over into bought carrots. Records stay.
+    if ((p.v ?? 1) < 2) p.balance = 0;
+    // The free first race became 1,000 starting carrots: everyone gets them once, on top of what they bought.
+    p.balance += START_BALANCE;
+    delete p.freeRaceUsed;
     p.v = ECONOMY_VERSION;
-    p.balance = 0;
-    p.freeRaceUsed = false;
     p.totals.xp ??= p.totals.races * XP.race;
     changed = true;
   }
@@ -148,7 +149,6 @@ async function settle(p: Player): Promise<boolean> {
   const refund = (h: Player["history"][number]) => {
     h.status = "refunded";
     if (h.fee) p.balance += h.fee;
-    else if (h.fee === 0) p.freeRaceUsed = false; // the free race comes back
   };
   const pending = p.history.filter((h) => h.status === "entered");
   const sch = pending.length ? await schedule() : null;
@@ -208,8 +208,8 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   const entries = await s.getEntries(raceId);
   const existing = entries.find((e) => e.uid === p.uid);
   if (!existing && entries.length >= MAX_FIELD) throw new Error("This race is full. Try the next one.");
-  // Each player's first race is free; after that, entry costs carrots.
-  const fee = existing ? existing.fee : p.freeRaceUsed ? ENTRY_FEE : 0;
+  // Every entry costs carrots; new players start with enough for ten races.
+  const fee = existing ? existing.fee : ENTRY_FEE;
   if (!existing && p.balance < fee) throw new Error(`You need ${fee} carrots to enter. Grab a carrot pack first.`);
   const clean: Build = {
     name: build.name.trim(), silk: build.silk, trim: build.trim, stats: { grit: build.stats.grit, whimsy: build.stats.whimsy, spirit: build.stats.spirit },
@@ -221,7 +221,6 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   await s.putEntry(raceId, entry);
   if (!existing) {
     p.balance -= fee;
-    if (fee === 0) p.freeRaceUsed = true;
     p.history = [{ raceId, horse: clean.name, status: "entered" as const, fee }, ...p.history].slice(0, 30);
     await s.addChat({ nickname: "Paddock", kind: "system", at: nowSec(), text: `🐎 ${p.nickname} ponied up and entered ${clean.name}.` });
     // The first horse in starts the clock.
@@ -248,7 +247,6 @@ export async function withdraw(p: Player, raceId: number) {
   if (h) h.status = "withdrawn";
   const fee = mine.fee ?? ENTRY_FEE;
   if (fee > 0) p.balance += fee;
-  else p.freeRaceUsed = false;
   await s.savePlayer(p);
   // Nobody left: stop the clock until someone enters again.
   if ((await s.getEntries(raceId)).length === 0) {

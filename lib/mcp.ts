@@ -20,7 +20,7 @@ const mcpTransport = Transport.mcp();
 
 const INSTRUCTIONS = `Paddock Rush is a horse racing game where players build a horse and race other players' builds. A race's clock starts when its first horse enters, and the gates open ${Math.round(LOBBY_TIME / 60)} minutes later. Winners get trophies, xp and badges; carrots are never won and never cash out.
 To act for a player, call link_player with the 6-character code they get from "Connect your agent" in the game. Keep the token it returns private and pass it as the token argument (or an Authorization: Bearer header).
-buy_carrots costs 1 cent per 100 carrots, paid over MPP in stablecoin on Tempo; your MCP client needs an MPP wallet to pay it. A race entry costs ${ENTRY_FEE} carrots, and each player's first race is free.`;
+buy_carrots costs 1 cent per 100 carrots, paid over MPP in stablecoin on Tempo; your MCP client needs an MPP wallet to pay it. A race entry costs ${ENTRY_FEE} carrots; new players start with 1,000 free carrots.`;
 
 const tokenProp = { token: { type: "string", description: "The agent token from link_player. Can also be sent as an Authorization: Bearer header." } };
 
@@ -34,7 +34,7 @@ const TOOLS = [
   {
     name: "get_player",
     title: "Get the player",
-    description: "The linked player's carrots, free race, level, xp, trophies and whether they're entered in the next race.",
+    description: "The linked player's carrots, level, xp, trophies and whether they're entered in the next race.",
     inputSchema: { type: "object", properties: { ...tokenProp } },
   },
   {
@@ -46,7 +46,7 @@ const TOOLS = [
   {
     name: "enter_race",
     title: "Enter the next race",
-    description: `Enter (or change) the linked player's horse in the next race. Costs ${ENTRY_FEE} carrots, or nothing for the player's first race. Stats start at ${rules.statBase}, go up to ${rules.statMax}, and up to ${rules.statPoints} points can be added in total.`,
+    description: `Enter (or change) the linked player's horse in the next race. Costs ${ENTRY_FEE} carrots. Stats start at ${rules.statBase}, go up to ${rules.statMax}, and up to ${rules.statPoints} points can be added in total.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -67,7 +67,7 @@ const TOOLS = [
   {
     name: "withdraw_from_race",
     title: "Withdraw from the next race",
-    description: "Take the linked player's horse out of the next race before entries close. The entry fee (or the free race) comes back.",
+    description: "Take the linked player's horse out of the next race before entries close. The entry fee comes back.",
     inputSchema: { type: "object", properties: { ...tokenProp } },
   },
   {
@@ -103,7 +103,7 @@ function playerView(p: Player) {
   const trophies = { gold: 0, silver: 0, bronze: 0 };
   for (const h of p.history) if (h.trophy) trophies[h.trophy]++;
   return {
-    nickname: p.nickname, carrots: p.balance, freeRaceAvailable: !p.freeRaceUsed, payId: p.payId,
+    nickname: p.nickname, carrots: p.balance, payId: p.payId,
     level: levelFor(xp), xp, races: p.totals.races, wins: p.totals.wins, trophiesInRecentRaces: trophies,
     badges: (p.badges ?? []).map((b) => b.id),
   };
@@ -161,10 +161,9 @@ async function callTool(name: string, args: Record<string, unknown>, req: Reques
         trim: typeof args.trim === "string" ? args.trim : trim,
         ...(p.lastBuild?.coat !== undefined ? { coat: p.lastBuild.coat } : {}),
       };
-      const wasFree = !p.freeRaceUsed;
       try {
         const e = await enter(p, sch.lobby, build);
-        return { entered: true, raceId: sch.lobby, horse: e.name, paid: e.fee, usedFreeRace: wasFree && e.fee === 0, carrotsLeft: p.balance };
+        return { entered: true, raceId: sch.lobby, horse: e.name, paid: e.fee, carrotsLeft: p.balance };
       } catch (err) {
         throw new ToolError((err as Error).message);
       }
@@ -178,7 +177,7 @@ async function callTool(name: string, args: Record<string, unknown>, req: Reques
       } catch (err) {
         throw new ToolError((err as Error).message);
       }
-      return { withdrawn: true, raceId: sch.lobby, carrots: p.balance, freeRaceAvailable: !p.freeRaceUsed };
+      return { withdrawn: true, raceId: sch.lobby, carrots: p.balance };
     }
     case "get_results": {
       const p = await linked(args, req);

@@ -14,7 +14,7 @@ export type HistoryItem = {
   field?: number;
   prize?: number;
   exhibition?: boolean;
-  fee?: number; // carrots paid to enter; 0 for the free first race
+  fee?: number; // carrots paid to enter (0 for an old free first race)
   trophy?: "gold" | "silver" | "bronze";
   xp?: number;
 };

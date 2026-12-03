@@ -111,7 +111,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
         </div>
         <p className="muted small">{c.twist.text} {c.weather.text !== "No effect." ? c.weather.text : ""}</p>
         <div className="prizes">
-          <span>Entry {state.player.freeRace ? <b>free</b> : <><b>{rules.entryFee}</b> 🥕</>}</span>
+          <span>Entry <b>{rules.entryFee}</b> 🥕</span>
           <span>🥇 +{rules.xp.place[0]} xp</span><span>🥈 +{rules.xp.place[1]} xp</span><span>🥉 +{rules.xp.place[2]} xp</span>
           <span className="muted small">Top three win trophies. Needs {rules.minForPrizes}+ entrants, otherwise it runs as an exhibition and entries come back.</span>
         </div>
@@ -232,7 +232,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
 
           <div className="row">
             <button className="primary" disabled={busy || left < 0 || build.name.trim().length < 2} onClick={submit}>
-              {entered ? "Update my entry" : state.player.freeRace ? "🎟️ Enter free (your first race)" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
+              {entered ? "Update my entry" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
             </button>
             {entered && <button className="ghost" onClick={() => setEditing(false)}>Cancel</button>}
             <span className="muted small">{lobby.closesAt === null ? "Your entry starts the clock" : `Entries lock in ${fmtClock(closesIn)}`}</span>

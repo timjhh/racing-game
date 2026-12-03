@@ -239,7 +239,7 @@ function MyRaces({ state }: { state: GameState }) {
             <span className="muted small">
               {h.status === "entered" && "in the lobby / running"}
               {h.status === "withdrawn" && "withdrawn"}
-              {h.status === "refunded" && (h.place ? `${ordinal(h.place)} of ${h.field}, exhibition${h.fee === 0 ? " (free race kept)" : " (refunded)"}` : "refunded")}
+              {h.status === "refunded" && (h.place ? `${ordinal(h.place)} of ${h.field}, exhibition (refunded)` : "refunded")}
               {h.status === "done" && `${ordinal(h.place!)} of ${h.field}${h.trophy ? ` ${{ gold: "🥇", silver: "🥈", bronze: "🥉" }[h.trophy]}` : ""}${h.xp ? `, +${h.xp} xp` : ""}`}
             </span>
           </li>
@@ -269,12 +269,12 @@ function HowToPlay({ state }: { state: GameState }) {
       <summary>📜 How it works</summary>
       <ul>
         <li>The clock for a race starts when the first horse enters, and the gates open {Math.round(state.config.lobbyTime / 60)} minutes later. While the gate is empty, nothing counts down. Entries lock {state.config.entryLock} seconds before the gates open, and the next lobby opens when the race finishes.</li>
-        <li>Your first race is free. After that, entering costs {r.entryFee} carrots, and you build a horse for that race: name it, spread {r.statPoints} points across Grit, Whimsy and Spirit, pick one of your three trait cards, choose a running style and a pace plan.</li>
+        <li>You start with 1,000 free carrots, and each race costs {r.entryFee} to enter, so you can buy more when you run low. For each race you build a horse: name it, spread {r.statPoints} points across Grit, Whimsy and Spirit, pick one of your three trait cards, choose a running style and a pace plan.</li>
         <li>Every player is dealt their own three trait cards for each race: two traits and one prop. Props are gear your horse carries in the race, like skis that glide over snow or a kite that catches the wind. Props that suit the day&apos;s weather turn up more often.</li>
         <li>Every race card is different: distance, ground, weather and a twist. That is the roguelike part. A build that wins a short firm sprint can run out of gas in a long heavy race.</li>
         <li>No dice are rolled during a race. The same field on the same card always finishes the same way, so the builds and plans decide it. Ties go to whoever entered first.</li>
         <li>You race other players, never the house. The top three win gold, silver and bronze trophies plus xp ({r.xp.place.join(", ")} on top of {r.xp.race} for running). Wins and trophies unlock badges. Races never pay out carrots.</li>
-        <li>With fewer than {r.minForPrizes} entrants it runs as an exhibition: bot horses fill the gate, nobody gets a trophy, and entry carrots (or your free race) come back.</li>
+        <li>With fewer than {r.minForPrizes} entrants it runs as an exhibition: bot horses fill the gate, nobody gets a trophy, and entry carrots come back.</li>
         <li>Buy carrots in the carrot shop: {r.packs.map((p) => `${p.label} for $${(p.cents / 100).toFixed(2)} (${p.pays})`).join(", or ")}. Spend them on entries or tack-shop items for your horse.</li>
         <li>Use the practice gallop to test your build on the race&apos;s conditions before you enter.</li>
       </ul>

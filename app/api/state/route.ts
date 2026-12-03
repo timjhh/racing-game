@@ -62,7 +62,7 @@ export async function GET() {
     player: {
       nickname: player.nickname, balance: player.balance, history: player.history.slice(0, 12),
       totals: player.totals, lastBuild: player.lastBuild ?? null,
-      freeRace: !player.freeRaceUsed, owned: player.owned ?? [], look: player.look ?? {}, badges: player.badges ?? [],
+      owned: player.owned ?? [], look: player.look ?? {}, badges: player.badges ?? [],
       xp: xpOf, level: levelFor(xpOf), levelFloor: xpForLevel(levelFor(xpOf)), levelNext: xpForLevel(levelFor(xpOf) + 1),
       payId: player.payId ?? null,
       agents: agentList(player),
