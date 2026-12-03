@@ -114,7 +114,7 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   if (!existing && entries.length >= MAX_FIELD) throw new Error("This race is full. Try the next one.");
   if (!existing && p.balance < ENTRY_FEE) throw new Error(`You need ${ENTRY_FEE} carrots to enter.`);
   const clean: Build = {
-    name: build.name.trim(), silk: build.silk, trim: build.trim, stats: { ...build.stats },
+    name: build.name.trim(), silk: build.silk, trim: build.trim, stats: { grit: build.stats.grit, whimsy: build.stats.whimsy, spirit: build.stats.spirit },
     trait: build.trait, style: build.style, plan: [...build.plan] as Build["plan"],
     ...(build.coat !== undefined ? { coat: build.coat } : {}),
   };

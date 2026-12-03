@@ -3,7 +3,7 @@
 // players' builds and tactics decide who wins.
 import {
   DISTANCES, EFFORT, Effort, GOINGS, Going, RACE_PREFIX, RACE_SUFFIX, STAT_BASE, STAT_KEYS, STAT_MAX,
-  STAT_POINTS, StatKey, Style, TRAIT_IDS, TRAITS, TWISTS, TraitId, TwistId, Weather,
+  STAT_POINTS, StatKey, Style, normStats, TRAIT_IDS, TRAITS, TWISTS, TraitId, TwistId, Weather,
 } from "./data";
 import { clamp, makeRng, pick, shuffle, weighted } from "./rng";
 
@@ -93,9 +93,9 @@ export function validateBuild(b: Build, card: Card): string | null {
 
 export function pacers(count: number): Runner[] {
   const base: Omit<Runner, "enteredAt">[] = [
-    { name: "Pacer Grey", silk: "#8d99ae", trim: "#2b2d42", stats: { speed: 55, stamina: 55, accel: 50, grit: 50, handling: 40 }, trait: "steady", style: "Stalker", plan: [2, 2, 2], owner: "House", pacer: true },
-    { name: "Pacer Bay", silk: "#7f5539", trim: "#ede0d4", stats: { speed: 60, stamina: 45, accel: 60, grit: 40, handling: 45 }, trait: "rocket", style: "Front-runner", plan: [3, 2, 1], owner: "House", pacer: true },
-    { name: "Pacer Chestnut", silk: "#bc6c25", trim: "#fefae0", stats: { speed: 55, stamina: 60, accel: 40, grit: 50, handling: 45 }, trait: "latekick", style: "Closer", plan: [1, 2, 3], owner: "House", pacer: true },
+    { name: "Pacer Grey", silk: "#8d99ae", trim: "#2b2d42", stats: { grit: 50, whimsy: 45, spirit: 55 }, trait: "steady", style: "Stalker", plan: [2, 2, 2], owner: "House", pacer: true },
+    { name: "Pacer Bay", silk: "#7f5539", trim: "#ede0d4", stats: { grit: 40, whimsy: 55, spirit: 55 }, trait: "rocket", style: "Front-runner", plan: [3, 2, 1], owner: "House", pacer: true },
+    { name: "Pacer Chestnut", silk: "#bc6c25", trim: "#fefae0", stats: { grit: 50, whimsy: 40, spirit: 60 }, trait: "latekick", style: "Closer", plan: [1, 2, 3], owner: "House", pacer: true },
   ];
   return base.slice(0, count).map((p, i) => ({ ...p, enteredAt: Number.MAX_SAFE_INTEGER - 10 + i }));
 }
@@ -127,22 +127,23 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
   const draftingWorks = card.weather !== "Fog" && tw !== "night";
 
   const st: State[] = field.map((b) => {
-    const s = b.stats;
+    const s = normStats(b.stats);
     const has = (t: TraitId) => b.trait === t;
-    let top = 16.0 + s.speed * 0.012;
+    // Spirit is top speed and stamina; Whimsy is handling and acceleration.
+    let top = 16.0 + s.spirit * 0.012;
     let penalty = 1 - goingSpeed[card.going];
     if (card.weather === "Rain") penalty += 0.02;
-    penalty *= 1 - s.handling / 130;
+    penalty *= 1 - s.whimsy / 130;
     if (has("mudlark") && (card.going === "Soft" || card.going === "Heavy")) penalty = penalty * 0.2 - 0.01;
     top *= 1 - penalty;
     if (has("firmfooted") && (card.going === "Firm" || card.going === "Good")) top *= 1.025;
     if (has("raindancer") && card.weather === "Rain") top *= 1.04;
     if (has("nightowl") && (card.weather === "Fog" || tw === "night")) top *= 1.04;
     if (tw === "tailwind") top *= 1.03;
-    let accel = 0.5 + s.accel * 0.025;
+    let accel = 0.5 + s.whimsy * 0.025;
     if (tw === "sprint") accel *= 1.6;
     if (has("rocket")) accel *= 1.5;
-    const energyMax = 40 + s.stamina * 2.2 + (has("ironlungs") ? 30 : 0);
+    const energyMax = 40 + s.spirit * 2.2 + (has("ironlungs") ? 30 : 0);
     return { b, top, accel, energy: energyMax, energyMax, d: 0, v: 0, finish: 0, spentAnnounced: false, drafted: false, lastEffort: b.plan[0], fed: false };
   });
 
@@ -212,7 +213,7 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
 
       // Ground and weather drain.
       let gd = goingDrain[card.going];
-      gd = 1 + (gd - 1) * (1 - b.stats.handling / 200);
+      gd = 1 + (gd - 1) * (1 - normStats(b.stats).whimsy / 200);
       if (tw === "bramble") gd *= 1.1;
       drain *= gd;
       if (card.weather === "Heatwave") drain *= 1.12;
@@ -235,7 +236,7 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
       const frac = x.energy / x.energyMax;
       if (x.energy <= 0) {
         const gritW = tw === "bramble" ? 2 : 1;
-        mult *= Math.min(0.95, 0.78 + b.stats.grit * 0.0013 * gritW + (has("steady") ? 0.04 : 0));
+        mult *= Math.min(0.95, 0.78 + normStats(b.stats).grit * 0.0013 * gritW + (has("steady") ? 0.04 : 0));
         if (!x.spentAnnounced) {
           x.spentAnnounced = true;
           say(t, lane, "spent", `${b.name} has run out of gas!`);

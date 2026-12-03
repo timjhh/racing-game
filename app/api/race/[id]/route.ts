@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUid, getResult } from "@/lib/game";
 import { FRAME_STEP } from "@/lib/engine";
-import { TRAITS, EFFORT } from "@/lib/data";
+import { TRAITS, EFFORT, normStats } from "@/lib/data";
 import { getCard, nowSec, postTime, RACE_WINDOW } from "@/lib/schedule";
 import { cardView } from "@/lib/views";
 
@@ -25,7 +25,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     card: cardView(getCard(raceId)),
     runners: r.field.map((f) => ({
       name: f.name, owner: f.owner, silk: f.silk, trim: f.trim, coat: f.coat, pacer: !!f.pacer, you: f.uid === uid,
-      stats: f.stats, trait: TRAITS[f.trait].name, style: f.style, plan: f.plan.map((e) => EFFORT[e].name),
+      stats: normStats(f.stats), trait: TRAITS[f.trait].name, style: f.style, plan: f.plan.map((e) => EFFORT[e].name),
     })),
     frames: r.res.frames,
     energy: r.res.energy,

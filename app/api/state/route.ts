@@ -3,6 +3,7 @@ import { announce, canClaimAllowance, currentUid, getResult, loadPlayer } from "
 import { ENTRY_LOCK, RACE_INTERVAL, RACE_WINDOW, getCard, postTime, schedule } from "@/lib/schedule";
 import { store, usingSharedStore } from "@/lib/store";
 import { cardView, rules } from "@/lib/views";
+import { normStats } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export async function GET() {
       open: sch.entriesOpen,
       card: cardView(getCard(sch.lobby)),
       entrants: entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, you: e.uid === uid })),
-      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, stats: mine.stats, trait: mine.trait, style: mine.style, plan: mine.plan } : null,
+      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, stats: normStats(mine.stats), trait: mine.trait, style: mine.style, plan: mine.plan } : null,
     };
   }
 

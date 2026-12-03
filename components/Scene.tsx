@@ -271,13 +271,13 @@ function LiveBoard({ race, view }: { race: RaceData; view: View }) {
           <summary>Peek at every horse&apos;s build</summary>
           <div className="table-scroll">
             <table>
-              <thead><tr><th>Horse</th><th>Owner</th><th>Spd</th><th>Sta</th><th>Acc</th><th>Grt</th><th>Hnd</th><th>Trait</th><th>Style</th><th>Plan</th></tr></thead>
+              <thead><tr><th>Horse</th><th>Owner</th><th>Grit</th><th>Whimsy</th><th>Spirit</th><th>Trait</th><th>Style</th><th>Plan</th></tr></thead>
               <tbody>
                 {race.order.map((lane) => {
                   const rn = race.runners[lane];
                   return (
                     <tr key={lane}><td>{rn.name}</td><td>{rn.pacer ? "House" : rn.owner}</td>
-                      <td>{rn.stats.speed}</td><td>{rn.stats.stamina}</td><td>{rn.stats.accel}</td><td>{rn.stats.grit}</td><td>{rn.stats.handling}</td>
+                      <td>{rn.stats.grit}</td><td>{rn.stats.whimsy}</td><td>{rn.stats.spirit}</td>
                       <td>{rn.trait}</td><td>{rn.style}</td><td>{rn.plan.join(" / ")}</td></tr>
                   );
                 })}

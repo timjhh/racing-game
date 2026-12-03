@@ -9,7 +9,7 @@ export type CardView = {
   twist: { id: string; name: string; text: string };
   draft: TraitCard[];
 };
-export type Stats = { speed: number; stamina: number; accel: number; grit: number; handling: number };
+export type Stats = { grit: number; whimsy: number; spirit: number };
 export type BuildIn = {
   name: string; silk: string; trim: string; coat?: number; stats: Stats; trait: string;
   style: "Front-runner" | "Stalker" | "Closer"; plan: [1 | 2 | 3, 1 | 2 | 3, 1 | 2 | 3];

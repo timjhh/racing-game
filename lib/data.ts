@@ -8,7 +8,7 @@ export const DISTANCES = [1200, 1600, 2000, 2400] as const;
 export const WEATHER_TEXT: Record<Weather, string> = {
   Clear: "No effect.",
   Windy: "Slipstreaming behind another horse saves even more energy.",
-  Rain: "Slower for everyone. Good handling cuts the penalty.",
+  Rain: "Slower for everyone. High Whimsy cuts the penalty.",
   Fog: "Nobody can see the field, so slipstreaming doesn't work.",
   Heatwave: "Everyone burns energy 12% faster.",
 };
@@ -25,18 +25,23 @@ export const TWISTS: Record<TwistId, { name: string; text: string }> = {
   night: { name: "Night Race", text: "Slipstreaming doesn't work in the dark. Night Owls run 4% faster." },
 };
 
-export type StatKey = "speed" | "stamina" | "accel" | "grit" | "handling";
-export const STAT_KEYS: StatKey[] = ["speed", "stamina", "accel", "grit", "handling"];
+export type StatKey = "grit" | "whimsy" | "spirit";
+export const STAT_KEYS: StatKey[] = ["grit", "whimsy", "spirit"];
 export const STAT_INFO: Record<StatKey, { name: string; text: string }> = {
-  speed: { name: "Speed", text: "Top speed." },
-  stamina: { name: "Stamina", text: "Size of the energy tank." },
-  accel: { name: "Acceleration", text: "How fast it reaches top speed." },
   grit: { name: "Grit", text: "How well it keeps going once the tank is empty." },
-  handling: { name: "Handling", text: "Cuts the slowdown from soft ground and rain." },
+  whimsy: { name: "Whimsy", text: "Handling and acceleration: gets up to speed fast and copes with soft ground and rain." },
+  spirit: { name: "Spirit", text: "Top speed and stamina: how fast it can run and how big its energy tank is." },
 };
 export const STAT_BASE = 30;
 export const STAT_MAX = 90;
-export const STAT_POINTS = 100; // everyone gets the same budget, so the build decides
+export const STAT_POINTS = 60; // everyone gets the same budget, so the build decides
+
+// Builds saved before the three-stat change had five stats. Fold them into the new three.
+export function normStats(s: Partial<Record<string, number>> | undefined): Record<StatKey, number> {
+  const v = (k: string) => (typeof s?.[k] === "number" ? (s![k] as number) : STAT_BASE + 20);
+  if (s && typeof s.whimsy === "number" && typeof s.spirit === "number") return { grit: v("grit"), whimsy: v("whimsy"), spirit: v("spirit") };
+  return { grit: v("grit"), whimsy: Math.round((v("accel") + v("handling")) / 2), spirit: Math.round((v("speed") + v("stamina")) / 2) };
+}
 
 export type Effort = 1 | 2 | 3;
 export const EFFORT = {

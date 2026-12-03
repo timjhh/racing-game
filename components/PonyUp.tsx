@@ -17,7 +17,7 @@ function defaultBuild(state: GameState): BuildIn {
     silk: lb?.silk ?? SILKS[0][0],
     trim: lb?.trim ?? SILKS[0][1],
     coat: lb?.coat ?? 0,
-    stats: lb?.stats ?? { speed: base + 20, stamina: base + 20, accel: base + 20, grit: base + 20, handling: base + 20 },
+    stats: lb?.stats && typeof lb.stats.whimsy === "number" && typeof lb.stats.spirit === "number" ? lb.stats : { grit: base + 20, whimsy: base + 20, spirit: base + 20 },
     trait: lb && draft.some((d) => d.id === lb.trait) ? lb.trait : draft[0].id,
     style: lb?.style ?? "Stalker",
     plan: lb?.plan ?? [2, 2, 2],
@@ -106,7 +106,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
         </div>
         <div className="conditions">
           <span className="chip">{c.distance}m</span>
-          <span className="chip" title="Soft and heavy ground slow horses down and drain more energy. Handling helps.">{c.going} going</span>
+          <span className="chip" title="Soft and heavy ground slow horses down and drain more energy. Whimsy helps.">{c.going} going</span>
           <span className="chip" title={c.weather.text}>{c.weather.id}</span>
           <span className="chip twist" title={c.twist.text}>{c.twist.name}</span>
         </div>
