@@ -11,7 +11,7 @@ export type CardView = {
 };
 export type Stats = { speed: number; stamina: number; accel: number; grit: number; handling: number };
 export type BuildIn = {
-  name: string; silk: string; trim: string; stats: Stats; trait: string;
+  name: string; silk: string; trim: string; coat?: number; stats: Stats; trait: string;
   style: "Front-runner" | "Stalker" | "Closer"; plan: [1 | 2 | 3, 1 | 2 | 3, 1 | 2 | 3];
 };
 export type Rules = {
@@ -28,13 +28,13 @@ export type GameState = {
   live: { raceId: number; postTime: number; card: CardView } | null;
   lobby: {
     raceId: number; postTime: number; closesAt: number; open: boolean; card: CardView;
-    entrants: { name: string; owner: string; silk: string; trim: string; you: boolean }[];
+    entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; you: boolean }[];
     myEntry: BuildIn | null;
   } | null;
   nextPost: number;
   last: {
     raceId: number; card: CardView; exhibition: boolean;
-    order: { name: string; owner: string; silk: string; trim: string; pacer: boolean; time: number; you: boolean }[];
+    order: { name: string; owner: string; silk: string; trim: string; coat?: number; pacer: boolean; time: number; you: boolean }[];
   };
   player: {
     nickname: string; balance: number;
@@ -48,7 +48,7 @@ export type GameState = {
 export type RaceData = {
   raceId: number; postTime: number; raceWindow: number; frameStep: number; exhibition: boolean; card: CardView;
   empty?: boolean;
-  runners: { name: string; owner: string; silk: string; trim: string; pacer: boolean; you: boolean; stats: Stats; trait: string; style: string; plan: string[] }[];
+  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; pacer: boolean; you: boolean; stats: Stats; trait: string; style: string; plan: string[] }[];
   frames: number[][]; energy: number[][];
   events: { t: number; lane: number; kind: string; text: string }[];
   order: number[]; times: number[]; duration: number;

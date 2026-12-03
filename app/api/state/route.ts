@@ -24,8 +24,8 @@ export async function GET() {
       closesAt: postTime(sch.lobby) - ENTRY_LOCK,
       open: sch.entriesOpen,
       card: cardView(getCard(sch.lobby)),
-      entrants: entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, you: e.uid === uid })),
-      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, stats: mine.stats, trait: mine.trait, style: mine.style, plan: mine.plan } : null,
+      entrants: entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, you: e.uid === uid })),
+      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, stats: mine.stats, trait: mine.trait, style: mine.style, plan: mine.plan } : null,
     };
   }
 
@@ -37,7 +37,7 @@ export async function GET() {
         exhibition: lastRes.exhibition,
         order: lastRes.res.order.map((lane) => {
           const f = lastRes.field[lane];
-          return { name: f.name, owner: f.owner, silk: f.silk, trim: f.trim, pacer: !!f.pacer, time: lastRes.res.times[lane], you: f.uid === uid };
+          return { name: f.name, owner: f.owner, silk: f.silk, trim: f.trim, coat: f.coat, pacer: !!f.pacer, time: lastRes.res.times[lane], you: f.uid === uid };
         }),
       }
     : { raceId: sch.lastFinished, card: cardView(getCard(sch.lastFinished)), exhibition: false, order: [] };

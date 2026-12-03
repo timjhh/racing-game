@@ -1,14 +1,14 @@
 "use client";
 // A cartoon racehorse with its jockey, drawn in SVG. Silks colour the jockey and saddle cloth.
 
-const COATS = [
-  { body: "#a0652f", dark: "#5b3415" }, // bay
-  { body: "#c4743a", dark: "#8a3f17" }, // chestnut
-  { body: "#d9d4cc", dark: "#8f8a82" }, // grey
-  { body: "#e8c27a", dark: "#f7ecd2" }, // palomino
-  { body: "#3d332e", dark: "#1a1513" }, // black
-  { body: "#f1ebe1", dark: "#c9b9a5" }, // white
-  { body: "#8a5a3c", dark: "#2e1d12" }, // brown
+export const COATS = [
+  { name: "Bay", body: "#a0652f", dark: "#5b3415" },
+  { name: "Chestnut", body: "#c4743a", dark: "#8a3f17" },
+  { name: "Grey", body: "#d9d4cc", dark: "#8f8a82" },
+  { name: "Palomino", body: "#e8c27a", dark: "#f7ecd2" },
+  { name: "Black", body: "#3d332e", dark: "#1a1513" },
+  { name: "White", body: "#f1ebe1", dark: "#c9b9a5" },
+  { name: "Brown", body: "#8a5a3c", dark: "#2e1d12" },
 ];
 
 export function coatFor(name: string) {
@@ -18,11 +18,12 @@ export function coatFor(name: string) {
 }
 
 export default function HorseArt({
-  silk, trim, name, running = false, size = 120, you = false, tired = false, flip = false,
+  silk, trim, name, coat, running = false, size = 120, you = false, tired = false, flip = false,
 }: {
-  silk: string; trim: string; name: string; running?: boolean; size?: number; you?: boolean; tired?: boolean; flip?: boolean;
+  silk: string; trim: string; name: string; coat?: number; running?: boolean; size?: number; you?: boolean; tired?: boolean; flip?: boolean;
 }) {
-  const c = coatFor(name || "horse");
+  // A chosen coat wins; older entries without one fall back to a colour worked out from the name.
+  const c = coat !== undefined && COATS[coat] ? COATS[coat] : coatFor(name || "horse");
   const cls = `horse ${running ? "running" : "idle"} ${tired ? "tired" : ""}`;
   return (
     <svg className={cls} width={size} height={size * 0.8} viewBox="0 0 125 100" style={flip ? { transform: "scaleX(-1)" } : undefined} aria-label={name}>

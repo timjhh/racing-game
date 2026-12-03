@@ -24,7 +24,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     exhibition: r.exhibition,
     card: cardView(getCard(raceId)),
     runners: r.field.map((f) => ({
-      name: f.name, owner: f.owner, silk: f.silk, trim: f.trim, pacer: !!f.pacer, you: f.uid === uid,
+      name: f.name, owner: f.owner, silk: f.silk, trim: f.trim, coat: f.coat, pacer: !!f.pacer, you: f.uid === uid,
       stats: f.stats, trait: TRAITS[f.trait].name, style: f.style, plan: f.plan.map((e) => EFFORT[e].name),
     })),
     frames: r.res.frames,

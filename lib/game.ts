@@ -116,6 +116,7 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   const clean: Build = {
     name: build.name.trim(), silk: build.silk, trim: build.trim, stats: { ...build.stats },
     trait: build.trait, style: build.style, plan: [...build.plan] as Build["plan"],
+    ...(build.coat !== undefined ? { coat: build.coat } : {}),
   };
   const entry: Entry = { ...clean, uid: p.uid, owner: p.nickname, enteredAt: existing?.enteredAt ?? nowSec(), fee: ENTRY_FEE };
   await s.putEntry(raceId, entry);

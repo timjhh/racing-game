@@ -17,7 +17,10 @@ export type Build = {
   trait: TraitId;
   style: Style;
   plan: [Effort, Effort, Effort]; // effort for each third of the race
+  coat?: number; // index into the coat colours the horse is drawn with
 };
+
+export const COAT_COUNT = 7;
 
 export type Runner = Build & { owner: string; enteredAt: number; pacer?: boolean };
 
@@ -82,6 +85,7 @@ export function validateBuild(b: Build, card: Card): string | null {
   if (!["Front-runner", "Stalker", "Closer"].includes(b.style)) return "Pick a running style.";
   if (!Array.isArray(b.plan) || b.plan.length !== 3 || !b.plan.every((e) => e === 1 || e === 2 || e === 3)) return "Set an effort for each third of the race.";
   if (!/^#[0-9a-fA-F]{6}$/.test(b.silk) || !/^#[0-9a-fA-F]{6}$/.test(b.trim)) return "Pick silk colours.";
+  if (b.coat !== undefined && !(Number.isInteger(b.coat) && b.coat >= 0 && b.coat < COAT_COUNT)) return "Pick a coat colour.";
   return null;
 }
 

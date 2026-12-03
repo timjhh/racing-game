@@ -4,7 +4,7 @@ import { simulate, Card as EngineCard, Runner } from "@/lib/engine";
 import { SILKS } from "@/lib/data";
 import { BuildIn, GameState, Stats, fmtClock, fmtTime } from "./types";
 import { Silk } from "./Silk";
-import HorseArt from "./HorseArt";
+import HorseArt, { COATS } from "./HorseArt";
 
 const EFFORT_NAMES = { 1: "Ease", 2: "Steady", 3: "Push" } as const;
 
@@ -16,6 +16,7 @@ function defaultBuild(state: GameState): BuildIn {
     name: lb?.name ?? "",
     silk: lb?.silk ?? SILKS[0][0],
     trim: lb?.trim ?? SILKS[0][1],
+    coat: lb?.coat ?? 0,
     stats: lb?.stats ?? { speed: base + 20, stamina: base + 20, accel: base + 20, grit: base + 20, handling: base + 20 },
     trait: lb && draft.some((d) => d.id === lb.trait) ? lb.trait : draft[0].id,
     style: lb?.style ?? "Stalker",
@@ -144,7 +145,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
           <h3>🐴 Pony up</h3>
           <div className="preview">
             <div className="preview-stage">
-              <HorseArt silk={build.silk} trim={build.trim} name={build.name || "Your horse"} size={170} />
+              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} name={build.name || "Your horse"} size={170} />
             </div>
             <div className="preview-name">{build.name.trim() || "Unnamed foal"}</div>
             <div className="preview-sub">{build.style} · {c.draft.find((d) => d.id === build.trait)?.name} · {build.plan.map((p) => EFFORT_NAMES[p]).join(" → ")}</div>
@@ -153,6 +154,16 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
             <span>Horse name</span>
             <input value={build.name} maxLength={24} placeholder="Name your horse" onChange={(e) => setBuild({ ...build, name: e.target.value })} />
           </label>
+          <div className="field">
+            <span>Coat</span>
+            <div className="swatches">
+              {COATS.map((c, i) => (
+                <button key={c.name} className={`swatch ${(build.coat ?? 0) === i ? "on" : ""}`} onClick={() => setBuild({ ...build, coat: i })} aria-label={`Coat ${c.name}`} title={c.name}>
+                  <span className="coat-dot" style={{ background: c.body, borderColor: c.dark }} />
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="field">
             <span>Silks</span>
             <div className="swatches">
