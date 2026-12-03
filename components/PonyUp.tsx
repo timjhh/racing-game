@@ -1,0 +1,234 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { simulate, Card as EngineCard, Runner } from "@/lib/engine";
+import { SILKS } from "@/lib/data";
+import { BuildIn, GameState, Stats, fmtClock, fmtTime } from "./types";
+import { Silk } from "./Silk";
+import HorseArt from "./HorseArt";
+
+const EFFORT_NAMES = { 1: "Ease", 2: "Steady", 3: "Push" } as const;
+
+function defaultBuild(state: GameState): BuildIn {
+  const lb = state.player.lastBuild;
+  const draft = state.lobby!.card.draft;
+  const base = state.rules.statBase;
+  return {
+    name: lb?.name ?? "",
+    silk: lb?.silk ?? SILKS[0][0],
+    trim: lb?.trim ?? SILKS[0][1],
+    stats: lb?.stats ?? { speed: base + 20, stamina: base + 20, accel: base + 20, grit: base + 20, handling: base + 20 },
+    trait: lb && draft.some((d) => d.id === lb.trait) ? lb.trait : draft[0].id,
+    style: lb?.style ?? "Stalker",
+    plan: lb?.plan ?? [2, 2, 2],
+  };
+}
+
+export default function PonyUp({ state, offset, refresh }: { state: GameState; offset: number; refresh: () => void }) {
+  const lobby = state.lobby!;
+  const rules = state.rules;
+  const entered = !!lobby.myEntry;
+  const [build, setBuild] = useState<BuildIn>(() => lobby.myEntry ?? defaultBuild(state));
+  const [editing, setEditing] = useState(!entered);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now() / 1000 + offset);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now() / 1000 + offset), 500);
+    return () => clearInterval(id);
+  }, [offset]);
+
+  // A new race card means the trait offer changed.
+  useEffect(() => {
+    setBuild((b) => (lobby.card.draft.some((d) => d.id === b.trait) ? b : { ...b, trait: lobby.card.draft[0].id }));
+    setEditing(!lobby.myEntry);
+  }, [lobby.raceId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const spent = Object.values(build.stats).reduce((s, v) => s + v - rules.statBase, 0);
+  const left = rules.statPoints - spent;
+
+  const setStat = (k: keyof Stats, v: number) => {
+    setBuild((b) => {
+      const others = Object.entries(b.stats).filter(([kk]) => kk !== k).reduce((s, [, x]) => s + x - rules.statBase, 0);
+      const max = Math.min(rules.statMax, rules.statBase + rules.statPoints - others);
+      return { ...b, stats: { ...b.stats, [k]: Math.max(rules.statBase, Math.min(max, Math.round(v))) } };
+    });
+  };
+
+  // Practice gallop: run this build alone on today's conditions, right in the browser.
+  const gallop = useMemo(() => {
+    const c = lobby.card;
+    const card: EngineCard = {
+      raceId: c.raceId, name: c.name, distance: c.distance, going: c.going as EngineCard["going"],
+      weather: c.weather.id as EngineCard["weather"], twist: c.twist.id as EngineCard["twist"],
+      draft: c.draft.map((d) => d.id) as EngineCard["draft"],
+    };
+    const runner = { ...build, owner: "you", enteredAt: 0 } as unknown as Runner;
+    const res = simulate(card, [runner], { record: true });
+    const spentEv = res.events.find((e) => e.kind === "spent");
+    let spentAt: number | null = null;
+    if (spentEv && res.frames) spentAt = res.frames[Math.min(res.frames.length - 1, Math.round(spentEv.t / 0.5))][0];
+    return { time: res.duration, spentAt };
+  }, [build, lobby.card]);
+
+  async function submit() {
+    setBusy(true);
+    setMsg(null);
+    const r = await fetch("/api/enter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ raceId: lobby.raceId, build }) });
+    const d = await r.json();
+    setBusy(false);
+    if (!d.ok) return setMsg(d.error);
+    setEditing(false);
+    setMsg(entered ? "Entry updated." : "You're in! Wait in the lobby for the gates to open.");
+    refresh();
+  }
+  async function withdraw() {
+    setBusy(true);
+    const r = await fetch(`/api/enter?raceId=${lobby.raceId}`, { method: "DELETE" });
+    const d = await r.json();
+    setBusy(false);
+    setMsg(d.ok ? "Withdrawn and refunded." : d.error);
+    setEditing(true);
+    refresh();
+  }
+
+  const closesIn = lobby.closesAt - now;
+  const c = lobby.card;
+  const realCount = lobby.entrants.length;
+
+  return (
+    <div className="panel ponyup">
+      <div className="race-card">
+        <div>
+          <div className="eyebrow">Race #{lobby.raceId % 10000} · gates in {fmtClock(lobby.postTime - now)}</div>
+          <h2>{c.name}</h2>
+        </div>
+        <div className="conditions">
+          <span className="chip">{c.distance}m</span>
+          <span className="chip" title="Soft and heavy ground slow horses down and drain more energy. Handling helps.">{c.going} going</span>
+          <span className="chip" title={c.weather.text}>{c.weather.id}</span>
+          <span className="chip twist" title={c.twist.text}>{c.twist.name}</span>
+        </div>
+        <p className="muted small">{c.twist.text} {c.weather.text !== "No effect." ? c.weather.text : ""}</p>
+        <div className="prizes">
+          <span>Entry <b>{rules.entryFee}</b> 🥕</span>
+          {rules.prizes.map((p, i) => <span key={i}>{["1st", "2nd", "3rd"][i]} <b>{p}</b></span>)}
+          <span className="muted small">Prizes are fixed. Needs {rules.minForPrizes}+ entrants, otherwise it runs as an exhibition and fees are refunded.</span>
+        </div>
+      </div>
+
+      <div className="lobby">
+        <div className="eyebrow">Lobby · {realCount}/{rules.maxField} {realCount < rules.minForPrizes ? `· ${rules.minForPrizes - realCount} more for prizes` : "· prize race is on"}</div>
+        {realCount === 0 ? <p className="muted">Nobody here yet. Pony up and be first.</p> : (
+          <ul className="entrants">
+            {lobby.entrants.map((e, i) => (
+              <li key={i} className={e.you ? "you" : ""}><Silk silk={e.silk} trim={e.trim} /> <b>{e.name}</b> <span className="muted">{e.owner}</span></li>
+            ))}
+          </ul>
+        )}
+        <p className="muted small">Builds stay secret until the gates open.</p>
+      </div>
+
+      {!lobby.open ? (
+        <div className="notice">Entries are closed. The gates open in {fmtClock(lobby.postTime - now)}.</div>
+      ) : entered && !editing ? (
+        <div className="entered">
+          <p>✅ <b>{lobby.myEntry!.name}</b> is in the lobby. Entries lock in {fmtClock(closesIn)}.</p>
+          <div className="row">
+            <button onClick={() => setEditing(true)}>Change build</button>
+            <button className="ghost" disabled={busy} onClick={withdraw}>Withdraw and refund</button>
+          </div>
+        </div>
+      ) : (
+        <div className="builder">
+          <h3>🐴 Pony up</h3>
+          <div className="preview">
+            <div className="preview-stage">
+              <HorseArt silk={build.silk} trim={build.trim} name={build.name || "Your horse"} size={170} />
+            </div>
+            <div className="preview-name">{build.name.trim() || "Unnamed foal"}</div>
+            <div className="preview-sub">{build.style} · {c.draft.find((d) => d.id === build.trait)?.name} · {build.plan.map((p) => EFFORT_NAMES[p]).join(" → ")}</div>
+          </div>
+          <label className="field">
+            <span>Horse name</span>
+            <input value={build.name} maxLength={24} placeholder="Name your horse" onChange={(e) => setBuild({ ...build, name: e.target.value })} />
+          </label>
+          <div className="field">
+            <span>Silks</span>
+            <div className="swatches">
+              {SILKS.map(([s, t]) => (
+                <button key={s} className={`swatch ${build.silk === s ? "on" : ""}`} onClick={() => setBuild({ ...build, silk: s, trim: t })} aria-label={`Silks ${s}`}>
+                  <Silk silk={s} trim={t} />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="stats">
+            <div className="stats-head"><span>Stats</span><span className={left < 0 ? "bad" : left === 0 ? "good" : ""}>{left} points left</span></div>
+            {rules.stats.map((s) => (
+              <label key={s.key} className="stat">
+                <span className="stat-name" title={s.text}>{s.name}</span>
+                <input type="range" min={rules.statBase} max={rules.statMax} value={build.stats[s.key]} onChange={(e) => setStat(s.key, Number(e.target.value))} />
+                <span className="stat-val">{build.stats[s.key]}</span>
+                <span className="muted small stat-help">{s.text}</span>
+              </label>
+            ))}
+          </div>
+
+          <div className="field">
+            <span>Trait card (everyone in this race is offered the same three)</span>
+            <div className="cards">
+              {c.draft.map((d) => (
+                <button key={d.id} className={`tcard ${build.trait === d.id ? "on" : ""}`} onClick={() => setBuild({ ...build, trait: d.id })}>
+                  <b>{d.name}</b><span>{d.text}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field">
+            <span>Running style</span>
+            <div className="seg">
+              {rules.styles.map((s) => (
+                <button key={s.name} title={s.text} className={build.style === s.name ? "on" : ""} onClick={() => setBuild({ ...build, style: s.name as BuildIn["style"] })}>{s.name}</button>
+              ))}
+            </div>
+            <span className="muted small">{rules.styles.find((s) => s.name === build.style)?.text}</span>
+          </div>
+
+          <div className="field">
+            <span>Pace plan: how hard to run each third (Push is 6% faster but burns 50% more energy)</span>
+            <div className="plan">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="plan-col">
+                  <span className="muted small">{["First", "Middle", "Final"][i]} third</span>
+                  <div className="seg vertical">
+                    {([1, 2, 3] as const).map((v) => (
+                      <button key={v} className={build.plan[i] === v ? "on" : ""} onClick={() => { const p = [...build.plan] as BuildIn["plan"]; p[i] = v; setBuild({ ...build, plan: p }); }}>{EFFORT_NAMES[v]}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="gallop">
+            ⏱️ Practice gallop on these conditions: <b>{fmtTime(gallop.time)}</b>
+            {gallop.spentAt !== null ? <> · runs out of gas at <b>{Math.round(gallop.spentAt)}m</b></> : <> · finishes with energy to spare</>}
+            <div className="muted small">Running alone, so no slipstream. Other horses can change the picture.</div>
+          </div>
+
+          <div className="row">
+            <button className="primary" disabled={busy || left < 0 || build.name.trim().length < 2} onClick={submit}>
+              {entered ? "Update my entry" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
+            </button>
+            {entered && <button className="ghost" onClick={() => setEditing(false)}>Cancel</button>}
+            <span className="muted small">Entries lock in {fmtClock(closesIn)}</span>
+          </div>
+        </div>
+      )}
+      {msg && <div className="notice">{msg}</div>}
+    </div>
+  );
+}

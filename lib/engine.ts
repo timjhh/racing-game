@@ -1,0 +1,292 @@
+// The race engine. Fully deterministic: no dice are rolled during a race.
+// The same field and the same conditions always produce the same result, so the
+// players' builds and tactics decide who wins.
+import {
+  DISTANCES, EFFORT, Effort, GOINGS, Going, RACE_PREFIX, RACE_SUFFIX, STAT_BASE, STAT_KEYS, STAT_MAX,
+  STAT_POINTS, StatKey, Style, TRAIT_IDS, TRAITS, TWISTS, TraitId, TwistId, Weather,
+} from "./data";
+import { clamp, makeRng, pick, shuffle, weighted } from "./rng";
+
+export type Stats = Record<StatKey, number>;
+
+export type Build = {
+  name: string;
+  silk: string;
+  trim: string;
+  stats: Stats;
+  trait: TraitId;
+  style: Style;
+  plan: [Effort, Effort, Effort]; // effort for each third of the race
+};
+
+export type Runner = Build & { owner: string; enteredAt: number; pacer?: boolean };
+
+export type Card = {
+  raceId: number;
+  name: string;
+  distance: number;
+  going: Going;
+  weather: Weather;
+  twist: TwistId;
+  draft: TraitId[]; // the three trait cards every entrant chooses from
+};
+
+export type RaceEvent = { t: number; lane: number; kind: string; text: string };
+
+export type RaceResult = {
+  order: number[]; // lanes in finishing order
+  times: number[]; // finish time per lane, seconds
+  events: RaceEvent[];
+  frames?: number[][]; // distance per lane every FRAME_STEP seconds
+  energy?: number[][]; // energy left (0..100%) per lane every FRAME_STEP seconds
+  duration: number;
+};
+
+export const SIM_DT = 0.25;
+export const FRAME_STEP = 0.5;
+export const MAX_RACE_TIME = 190;
+const DRAIN_PER_M = 0.1;
+
+// ---------- race cards (announced before entries open) ----------
+
+export function makeCard(raceId: number, seed: string): Card {
+  const r = makeRng(seed);
+  const twist = weighted<TwistId>(r, [
+    ["calm", 2], ["tailwind", 1], ["shadows", 1.5], ["sprint", 1.5], ["bramble", 1.5], ["feed", 1.5], ["uphill", 1.5], ["night", 1],
+  ]);
+  const weather = weighted<Weather>(r, [["Clear", 4], ["Windy", 2], ["Rain", 2], ["Fog", 1], ["Heatwave", 1]]);
+  let going = pick(r, GOINGS);
+  if (weather === "Rain" && (going === "Firm" || going === "Good")) going = r() < 0.5 ? "Soft" : "Heavy";
+  if (weather === "Heatwave" && (going === "Soft" || going === "Heavy")) going = "Firm";
+  return {
+    raceId,
+    name: `The ${pick(r, RACE_PREFIX)} ${pick(r, RACE_SUFFIX)}`,
+    distance: pick(r, DISTANCES),
+    going, weather, twist,
+    draft: shuffle(r, TRAIT_IDS).slice(0, 3),
+  };
+}
+
+// ---------- validating a player's build ----------
+
+export function validateBuild(b: Build, card: Card): string | null {
+  if (!/^[A-Za-z0-9 '.-]{2,24}$/.test(b.name?.trim() ?? "")) return "Give your horse a name of 2 to 24 letters, numbers or spaces.";
+  let spent = 0;
+  for (const k of STAT_KEYS) {
+    const v = b.stats?.[k];
+    if (!Number.isInteger(v) || v < STAT_BASE || v > STAT_MAX) return `Each stat must be a whole number from ${STAT_BASE} to ${STAT_MAX}.`;
+    spent += v - STAT_BASE;
+  }
+  if (spent > STAT_POINTS) return `You can spend at most ${STAT_POINTS} points.`;
+  if (!card.draft.includes(b.trait)) return "Pick one of this race's three trait cards.";
+  if (!["Front-runner", "Stalker", "Closer"].includes(b.style)) return "Pick a running style.";
+  if (!Array.isArray(b.plan) || b.plan.length !== 3 || !b.plan.every((e) => e === 1 || e === 2 || e === 3)) return "Set an effort for each third of the race.";
+  if (!/^#[0-9a-fA-F]{6}$/.test(b.silk) || !/^#[0-9a-fA-F]{6}$/.test(b.trim)) return "Pick silk colours.";
+  return null;
+}
+
+// ---------- house pacers (exhibition races only, never eligible for prizes) ----------
+
+export function pacers(count: number): Runner[] {
+  const base: Omit<Runner, "enteredAt">[] = [
+    { name: "Pacer Grey", silk: "#8d99ae", trim: "#2b2d42", stats: { speed: 55, stamina: 55, accel: 50, grit: 50, handling: 40 }, trait: "steady", style: "Stalker", plan: [2, 2, 2], owner: "House", pacer: true },
+    { name: "Pacer Bay", silk: "#7f5539", trim: "#ede0d4", stats: { speed: 60, stamina: 45, accel: 60, grit: 40, handling: 45 }, trait: "rocket", style: "Front-runner", plan: [3, 2, 1], owner: "House", pacer: true },
+    { name: "Pacer Chestnut", silk: "#bc6c25", trim: "#fefae0", stats: { speed: 55, stamina: 60, accel: 40, grit: 50, handling: 45 }, trait: "latekick", style: "Closer", plan: [1, 2, 3], owner: "House", pacer: true },
+  ];
+  return base.slice(0, count).map((p, i) => ({ ...p, enteredAt: Number.MAX_SAFE_INTEGER - 10 + i }));
+}
+
+// ---------- simulation ----------
+
+type State = {
+  b: Runner;
+  top: number;
+  accel: number;
+  energy: number;
+  energyMax: number;
+  d: number;
+  v: number;
+  finish: number;
+  spentAnnounced: boolean;
+  drafted: boolean;
+  lastEffort: Effort;
+  fed: boolean;
+};
+
+const goingSpeed: Record<Going, number> = { Firm: 1, Good: 0.99, Soft: 0.955, Heavy: 0.92 };
+const goingDrain: Record<Going, number> = { Firm: 0.95, Good: 1, Soft: 1.08, Heavy: 1.16 };
+
+export function simulate(card: Card, field: Runner[], opts: { record?: boolean } = {}): RaceResult {
+  const dt = SIM_DT;
+  const dist = card.distance;
+  const tw = card.twist;
+  const draftingWorks = card.weather !== "Fog" && tw !== "night";
+
+  const st: State[] = field.map((b) => {
+    const s = b.stats;
+    const has = (t: TraitId) => b.trait === t;
+    let top = 16.0 + s.speed * 0.012;
+    let penalty = 1 - goingSpeed[card.going];
+    if (card.weather === "Rain") penalty += 0.02;
+    penalty *= 1 - s.handling / 130;
+    if (has("mudlark") && (card.going === "Soft" || card.going === "Heavy")) penalty = penalty * 0.2 - 0.01;
+    top *= 1 - penalty;
+    if (has("firmfooted") && (card.going === "Firm" || card.going === "Good")) top *= 1.025;
+    if (has("raindancer") && card.weather === "Rain") top *= 1.04;
+    if (has("nightowl") && (card.weather === "Fog" || tw === "night")) top *= 1.04;
+    if (tw === "tailwind") top *= 1.03;
+    let accel = 0.5 + s.accel * 0.025;
+    if (tw === "sprint") accel *= 1.6;
+    if (has("rocket")) accel *= 1.5;
+    const energyMax = 40 + s.stamina * 2.2 + (has("ironlungs") ? 30 : 0);
+    return { b, top, accel, energy: energyMax, energyMax, d: 0, v: 0, finish: 0, spentAnnounced: false, drafted: false, lastEffort: b.plan[0], fed: false };
+  });
+
+  const events: RaceEvent[] = [];
+  const frames: number[][] = [];
+  const energy: number[][] = [];
+  const say = (t: number, lane: number, kind: string, text: string) => events.push({ t: Math.round(t * 10) / 10, lane, kind, text });
+  const frameEvery = Math.round(FRAME_STEP / dt);
+  const snap = () => {
+    frames.push(st.map((x) => Math.round(x.d * 10) / 10));
+    energy.push(st.map((x) => Math.round((Math.max(0, x.energy) / x.energyMax) * 100)));
+  };
+  if (opts.record) snap();
+
+  let t = 0;
+  let step = 0;
+  let leader = -1;
+  let finished = 0;
+
+  while (finished < st.length && t < MAX_RACE_TIME) {
+    t += dt;
+    step++;
+    // Positions at the start of the tick, so every horse reacts to the same picture.
+    const ds = st.map((x) => x.d);
+    const ranked = ds.map((d, i) => ({ i, d })).sort((a, b) => b.d - a.d || field[a.i].enteredAt - field[b.i].enteredAt);
+    const rankOf: number[] = [];
+    ranked.forEach((x, pos) => (rankOf[x.i] = pos));
+
+    st.forEach((x, lane) => {
+      if (x.finish) return;
+      const b = x.b;
+      const has = (tr: TraitId) => b.trait === tr;
+      const p = x.d / dist;
+      const third = p < 1 / 3 ? 0 : p < 2 / 3 ? 1 : 2;
+      const effort = b.plan[third];
+      if (effort !== x.lastEffort) {
+        if (effort === 3) say(t, lane, "push", `${b.name} kicks on!`);
+        else if (effort === 1) say(t, lane, "ease", `${b.name} eases off to save energy.`);
+        x.lastEffort = effort;
+      }
+      let mult = EFFORT[effort].speed;
+      let drain = DRAIN_PER_M * EFFORT[effort].drain;
+
+      // Running style.
+      if (b.style === "Front-runner") mult *= p < 0.4 ? 1.035 : 0.99;
+      if (b.style === "Closer") mult *= p < 0.6 ? 0.975 : p > 0.75 ? 1.045 : 1;
+      if (b.style === "Stalker") mult *= p > 0.3 && p < 0.8 ? 1.012 : 1;
+
+      // Twists.
+      if (tw === "shadows") {
+        if (b.style === "Closer" && p > 0.7) mult *= 1.04;
+        if (b.style === "Front-runner" && p > 0.6) mult *= 0.98;
+      }
+      if (tw === "sprint" && b.style === "Front-runner" && p < 0.3) mult *= 1.02;
+      if (tw === "uphill" && third === 2) { mult *= 0.97; drain *= 1.4; }
+      if (tw === "feed" && p >= 0.5 && !x.fed) {
+        x.fed = true;
+        x.energy = Math.min(x.energyMax, x.energy + x.energyMax * 0.25);
+      }
+
+      // Traits that depend on the race situation.
+      if (has("rocket") && p < 0.15) mult *= 1.04;
+      if (has("latekick") && p > 0.85) mult *= 1.05;
+      if (has("pacesetter") && rankOf[lane] === 0) mult *= 1.025;
+      if (has("pressure") && p > 0.8 && rankOf[lane] < 3) mult *= 1.03;
+      if (has("underdog") && p > 0.6 && rankOf[lane] >= st.length / 2) mult *= 1.04;
+
+      // Ground and weather drain.
+      let gd = goingDrain[card.going];
+      gd = 1 + (gd - 1) * (1 - b.stats.handling / 200);
+      if (tw === "bramble") gd *= 1.1;
+      drain *= gd;
+      if (card.weather === "Heatwave") drain *= 1.12;
+
+      // Slipstream: tucked in 1 to 5 metres behind another horse.
+      if (draftingWorks && st.length > 1) {
+        const ahead = ds.some((d, j) => j !== lane && !st[j].finish && d - x.d >= 1 && d - x.d <= 5);
+        if (ahead) {
+          const save = has("slipstreamer") ? 0.35 : 0.15;
+          drain *= 1 - save * (card.weather === "Windy" ? 1.6 : 1);
+          mult *= has("slipstreamer") ? 1.015 : 1.005;
+          if (!x.drafted && p > 0.1) {
+            x.drafted = true;
+            say(t, lane, "draft", `${b.name} tucks in to the slipstream.`);
+          }
+        }
+      }
+
+      // Energy.
+      const frac = x.energy / x.energyMax;
+      if (x.energy <= 0) {
+        const gritW = tw === "bramble" ? 2 : 1;
+        mult *= Math.min(0.95, 0.78 + b.stats.grit * 0.0013 * gritW + (has("steady") ? 0.04 : 0));
+        if (!x.spentAnnounced) {
+          x.spentAnnounced = true;
+          say(t, lane, "spent", `${b.name} has run out of gas!`);
+        }
+      } else if (frac < 0.15) {
+        mult *= 1 - ((0.15 - frac) / 0.15) * (has("steady") ? 0.02 : 0.05);
+      }
+
+      const target = x.top * mult;
+      if (x.v < target) x.v = Math.min(target, x.v + x.accel * dt);
+      else x.v = Math.max(target, x.v - 1.5 * dt);
+      const before = x.d;
+      x.d += x.v * dt;
+      x.energy -= drain * (x.d - before);
+      if (x.d >= dist) {
+        const frac2 = (dist - before) / (x.d - before);
+        x.finish = t - dt + frac2 * dt;
+        x.d = dist;
+        finished++;
+      }
+    });
+
+    if (step % 8 === 0) {
+      const lead = st.map((x, i) => ({ i, d: x.d })).sort((a, b) => b.d - a.d || field[a.i].enteredAt - field[b.i].enteredAt)[0];
+      const p = lead.d / dist;
+      if (lead.i !== leader && p > 0.05 && p < 0.99) {
+        leader = lead.i;
+        say(t, lead.i, "lead", `${field[lead.i].name} takes the lead${p > 0.75 ? " in the home stretch" : ""}.`);
+      }
+    }
+    if (opts.record && step % frameEvery === 0) snap();
+  }
+
+  st.forEach((x) => {
+    if (!x.finish) x.finish = MAX_RACE_TIME + (dist - x.d) / 10;
+  });
+  // Dead heats go to the horse that entered first.
+  const order = st.map((_, i) => i).sort((a, b) => st[a].finish - st[b].finish || field[a].enteredAt - field[b].enteredAt);
+  say(st[order[0]].finish, order[0], "win", `${field[order[0]].name} wins ${card.name}!`);
+  if (opts.record) {
+    st.forEach((x) => (x.d = dist));
+    snap();
+  }
+  return {
+    order,
+    times: st.map((x) => Math.round(x.finish * 100) / 100),
+    events: events.sort((a, b) => a.t - b.t),
+    frames: opts.record ? frames : undefined,
+    energy: opts.record ? energy : undefined,
+    duration: Math.max(...st.map((x) => x.finish)),
+  };
+}
+
+export function twistInfo(id: TwistId) {
+  return TWISTS[id];
+}
+export const traitInfo = (id: TraitId) => TRAITS[id];
+export { DISTANCES, STAT_KEYS, clamp };
