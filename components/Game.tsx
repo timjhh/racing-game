@@ -108,7 +108,6 @@ function Header({ state, offset, refresh, sound, setSound }: { state: GameState;
         <span className="logo">🎠</span>
         <div>
           <div className="title">Paddock Rush</div>
-          <div className="tagline">Build a horse. Race real riders. Every quarter hour.</div>
         </div>
       </div>
       <div className="status">{status}</div>

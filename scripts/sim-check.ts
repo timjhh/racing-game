@@ -4,12 +4,12 @@ import { makeCard, simulate, Runner, Build } from "../lib/engine";
 import { Effort } from "../lib/data";
 
 const archetypes: Record<string, Partial<Build>> = {
-  sprinter: { stats: { speed: 75, stamina: 40, accel: 75, grit: 30, handling: 30 }, style: "Front-runner" },
-  stayer: { stats: { speed: 60, stamina: 85, accel: 30, grit: 45, handling: 30 }, style: "Closer" },
-  mudder: { stats: { speed: 60, stamina: 55, accel: 35, grit: 30, handling: 70 }, style: "Stalker" },
-  balanced: { stats: { speed: 55, stamina: 55, accel: 50, grit: 50, handling: 40 }, style: "Stalker" },
-  allspeed: { stats: { speed: 90, stamina: 60, accel: 40, grit: 30, handling: 30 }, style: "Stalker" },
-  gritty: { stats: { speed: 70, stamina: 50, accel: 40, grit: 70, handling: 30 }, style: "Front-runner" },
+  sprinter: { stats: { grit: 30, whimsy: 80, spirit: 40 }, style: "Front-runner" },
+  stayer: { stats: { grit: 40, whimsy: 30, spirit: 80 }, style: "Closer" },
+  mudder: { stats: { grit: 35, whimsy: 70, spirit: 45 }, style: "Stalker" },
+  balanced: { stats: { grit: 50, whimsy: 50, spirit: 50 }, style: "Stalker" },
+  allspirit: { stats: { grit: 30, whimsy: 30, spirit: 90 }, style: "Stalker" },
+  gritty: { stats: { grit: 70, whimsy: 30, spirit: 50 }, style: "Front-runner" },
 };
 const plans: [Effort, Effort, Effort][] = [];
 for (const a of [1, 2, 3] as Effort[]) for (const b of [1, 2, 3] as Effort[]) for (const c of [1, 2, 3] as Effort[]) plans.push([a, b, c]);

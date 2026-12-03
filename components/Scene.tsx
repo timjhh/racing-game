@@ -44,11 +44,22 @@ function Sky({ card, camPx }: { card: CardView; camPx: number }) {
   );
 }
 
+// Where raindrops land on the track: [left %, bottom %, delay s]. Fixed so every frame looks the same.
+const SPLASHES: [number, number, number][] = [[45.5, 21.5, 0.83], [46.8, 19.8, 0.53], [20.4, 19.9, 0.57], [77.5, 6.1, 0.27], [11.5, 29.7, 0.62], [6.9, 35.4, 0.87], [64.5, 23.3, 0.14], [4.4, 20.4, 0.05], [20.9, 11.0, 0.03], [46.6, 17.5, 0.76], [51.8, 24.1, 0.45], [65.3, 18.1, 0.25], [96.8, 35.9, 0.76], [69.5, 13.4, 0.21], [30.2, 5.3, 0.69], [40.6, 30.9, 0.35]];
+
 function WeatherFx({ card }: { card: CardView }) {
   const w = card.weather.id;
   return (
     <>
-      {w === "Rain" && <div className="fx rain" />}
+      {w === "Rain" && (
+        <div className="fx rain">
+          <div className="rain-sheen" />
+          <div className="rain-layer far" />
+          {SPLASHES.map(([x, y, d], i) => <span key={i} className="splash" style={{ left: `${x}%`, bottom: `${y}%`, animationDelay: `${d}s` }} />)}
+          <div className="rain-layer mid" />
+          <div className="rain-layer near" />
+        </div>
+      )}
       {w === "Fog" && <div className="fx fog" />}
       {w === "Heatwave" && <div className="fx heat" />}
       {w === "Windy" && (

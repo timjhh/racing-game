@@ -40,17 +40,26 @@ export default function HorseArt({
         <ellipse cx="58" cy="52" rx="32" ry="17" fill={c.body} />
         {/* neck and head */}
         <path d="M76 46 C 82 30, 88 22, 96 18 L 104 26 C 98 32, 92 44, 86 58 Z" fill={c.body} />
+        <path d="M92 14 L 93 5 L 97 14 Z" fill={c.dark} />
         <ellipse cx="104" cy="26" rx="14" ry="8.5" transform="rotate(28 104 26)" fill={c.body} />
-        <ellipse cx="113" cy="32" rx="5" ry="4" fill={c.dark} opacity="0.5" />
-        <circle cx="111" cy="31" r="1.2" fill="#2b211a" />
-        <path d="M95 13 L 98 4 L 101 15 Z" fill={c.body} stroke={c.dark} strokeWidth="1" />
-        <circle cx="103" cy="22" r="2.2" fill="#fff" />
-        <circle cx="103.6" cy="22.3" r="1.3" fill="#2b211a" />
-        {/* mane */}
+        <ellipse cx="112.5" cy="31.5" rx="6" ry="5" transform="rotate(28 112.5 31.5)" fill={c.dark} opacity="0.35" />
+        <ellipse cx="114.5" cy="30.5" rx="1.3" ry="0.9" fill="#2b211a" />
+        <path d="M110 36 C 112 37.5, 114 37.5, 116 36" stroke="#2b211a" strokeWidth="0.9" fill="none" strokeLinecap="round" />
+        <path d="M96 14 L 99 3 L 102 15 Z" fill={c.body} stroke={c.dark} strokeWidth="1" />
+        <path d="M98 12 L 99 6.5 L 100.5 12.5 Z" fill="#f0a8a0" opacity="0.7" />
+        {/* eye, clear of the tack */}
+        <ellipse cx="103.6" cy="21.4" rx="2.4" ry="2.6" fill="#fff" />
+        <circle cx="104.1" cy="21.8" r="1.5" fill="#2b211a" />
+        <circle cx="104.6" cy="21.1" r="0.5" fill="#fff" />
+        <path d="M101.2 19.6 C 102.4 18.3, 104.6 18.2, 106 19.4" stroke="#2b211a" strokeWidth="0.8" fill="none" strokeLinecap="round" />
+        {/* mane and forelock */}
         <path className="mane" d="M94 14 C 88 18, 84 24, 80 32 C 78 38, 76 42, 74 46 L 79 46 C 82 38, 86 30, 92 22 Z" fill={c.dark} />
-        {/* bridle */}
-        <path d="M100 18 L 112 34" stroke="#3b2a1a" strokeWidth="1.5" />
-        <path d="M100 28 C 90 34, 82 38, 74 40" stroke="#3b2a1a" strokeWidth="1" fill="none" />
+        <path d="M97 14 C 99 15, 100 17, 99.5 19.5 C 98 18, 96.5 16.5, 95.5 15 Z" fill={c.dark} />
+        {/* bridle: cheek strap behind the eye, noseband and bit at the mouth */}
+        <path d="M96.5 17 L 104 34" stroke="#3b2a1a" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M105.8 35.4 L 112.6 22.4" stroke="#3b2a1a" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="107.6" cy="35.4" r="1.6" fill="none" stroke="#c9a227" strokeWidth="1.1" />
+        <path d="M106.4 35.6 C 98 39, 90 39, 84 37.5" stroke="#3b2a1a" strokeWidth="1" fill="none" />
         {/* saddle cloth */}
         <rect x="44" y="36" width="26" height="18" rx="4" fill={silk} stroke="#3b2a1a" strokeWidth="1.2" />
         <rect x="44" y="47" width="26" height="4" fill={trim} />
