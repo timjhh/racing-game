@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
 import { currentUid, loadPlayer, setUid } from "@/lib/game";
-import { verifyIdToken } from "@/lib/google";
+import { exchange, verifyIdToken } from "@/lib/google";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,22 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
 })();
 </script></body></html>`;
 
-export async function GET() {
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  // Code flow (a client secret is set): Google sends ?code=…&state=… here.
+  if (url.searchParams.has("code") || url.searchParams.has("error")) {
+    const jar = await cookies();
+    const [want, nonce] = (jar.get("rg_oauth")?.value ?? "").split(".");
+    jar.delete("rg_oauth");
+    const code = url.searchParams.get("code");
+    if (!want || !nonce || url.searchParams.get("state") !== want || !code) return NextResponse.redirect(new URL("/?signin=failed", url.origin), 303);
+    try {
+      await link(await exchange(code, url.origin, nonce));
+      return NextResponse.redirect(new URL("/?signin=done", url.origin), 303);
+    } catch {
+      return NextResponse.redirect(new URL("/?signin=failed", url.origin), 303);
+    }
+  }
   return new NextResponse(PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 
@@ -43,7 +58,15 @@ export async function POST(req: Request) {
   }
   if (!want || !nonce || body.state !== want || typeof body.id_token !== "string") return NextResponse.json({ ok: false }, { status: 400 });
   try {
-    const g = await verifyIdToken(body.id_token, nonce);
+    await link(await verifyIdToken(body.id_token, nonce));
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
+}
+
+async function link(g: { sub: string; email?: string; name?: string }) {
+  {
     const s = store();
     const key = `google:${g.sub}`;
     const cookieUid = await currentUid();
@@ -58,8 +81,5 @@ export async function POST(req: Request) {
     const p = await loadPlayer(owner);
     p.google = { sub: g.sub, email: g.email, name: g.name };
     await s.savePlayer(p);
-    return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ ok: false }, { status: 400 });
   }
 }

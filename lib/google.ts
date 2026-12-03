@@ -10,11 +10,15 @@ export const googleReady = () => !!clientId();
 export const redirectUri = (origin: string) => `${origin}/api/auth/google/callback`;
 export const nonceHash = (nonce: string) => createHash("sha256").update(nonce).digest("base64url");
 
+/** With a client secret set (GOOGLE_CLIENT_SECRET in Vercel), the server trades a code for the token;
+ *  without one, Google hands the ID token to the browser. Both land on the same callback address. */
+export const useCodeFlow = () => !!process.env.GOOGLE_CLIENT_SECRET;
+
 export function authUrl(origin: string, state: string, nonce: string) {
   const q = new URLSearchParams({
     client_id: clientId(),
     redirect_uri: redirectUri(origin),
-    response_type: "id_token",
+    response_type: useCodeFlow() ? "code" : "id_token",
     scope: "openid email profile",
     state,
     nonce: nonceHash(nonce),
@@ -54,4 +58,23 @@ export async function verifyIdToken(token: string, nonce: string): Promise<{ sub
   if (claims.exp * 1000 < Date.now()) throw new Error("Expired.");
   if (!claims.nonce || claims.nonce !== nonceHash(nonce)) throw new Error("Wrong nonce.");
   return { sub: claims.sub, email: claims.email_verified ? claims.email : undefined, name: claims.name };
+}
+
+/** Code flow: trades the code for an ID token straight from Google, then runs the same checks. */
+export async function exchange(code: string, origin: string, nonce: string) {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: clientId(),
+      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      redirect_uri: redirectUri(origin),
+      grant_type: "authorization_code",
+    }),
+    cache: "no-store",
+  });
+  const json = (await res.json()) as { id_token?: string; error?: string };
+  if (!res.ok || !json.id_token) throw new Error(json.error ?? "Google sign-in failed.");
+  return verifyIdToken(json.id_token, nonce);
 }
