@@ -1,4 +1,4 @@
-import { STAT_INFO, STAT_KEYS, STYLES, TRAITS, TWISTS, WEATHER_TEXT, EFFORT, ENTRY_FEE, PRIZES, MIN_FOR_PRIZES, MAX_FIELD, STAT_BASE, STAT_MAX, STAT_POINTS } from "./data";
+import { STAT_INFO, STAT_KEYS, STYLES, TRAITS, TWISTS, WEATHER_TEXT, EFFORT, ENTRY_FEE, MIN_FOR_PRIZES, PACKS, XP, COSMETICS, BADGES, MAX_FIELD, STAT_BASE, STAT_MAX, STAT_POINTS } from "./data";
 import { Card } from "./engine";
 
 export function cardView(card: Card) {
@@ -12,9 +12,12 @@ export function cardView(card: Card) {
 export type CardView = ReturnType<typeof cardView>;
 
 export const rules = {
-  entryFee: ENTRY_FEE, prizes: PRIZES, minForPrizes: MIN_FOR_PRIZES, maxField: MAX_FIELD,
+  entryFee: ENTRY_FEE, xp: XP, minForPrizes: MIN_FOR_PRIZES, maxField: MAX_FIELD,
   statBase: STAT_BASE, statMax: STAT_MAX, statPoints: STAT_POINTS,
   stats: STAT_KEYS.map((k) => ({ key: k, ...STAT_INFO[k] })),
   styles: Object.entries(STYLES).map(([name, text]) => ({ name, text })),
   efforts: Object.entries(EFFORT).map(([v, e]) => ({ value: Number(v), name: e.name })),
+  packs: Object.entries(PACKS).map(([id, p]) => ({ id, ...p })),
+  cosmetics: Object.entries(COSMETICS).map(([id, c]) => ({ id, ...c })),
+  badges: BADGES.map(({ id, name, emoji, text }) => ({ id, name, emoji, text })),
 };

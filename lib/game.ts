@@ -1,24 +1,29 @@
-// Players, contest entries, results and announcements. All money here is play chips.
+// Players, race entries, results and announcements. Carrots are bought and spent; races award
+// trophies, badges and experience, never carrots.
 import { cookies } from "next/headers";
-import { randomUUID } from "crypto";
-import { ENTRY_FEE, MAX_FIELD, MIN_FOR_PRIZES, PRIZES } from "./data";
+import { randomBytes, randomUUID } from "crypto";
+import { BADGES, COSMETICS, CosmeticSlot, ENTRY_FEE, MAX_FIELD, MIN_FOR_PRIZES, XP, cleanLook } from "./data";
 import { Build, RaceResult, Runner, aiHorses, simulate, validateBuild } from "./engine";
 import { ENTRY_LOCK, finishTime, getCard, nowSec, postTime, schedule } from "./schedule";
 import { Entry, Player, store } from "./store";
 
-export const START_BALANCE = 1000;
-export const ALLOWANCE = 500;
-export const ALLOWANCE_BELOW = ENTRY_FEE;
-export const ALLOWANCE_EVERY = 60 * 60;
+export const START_BALANCE = 0;
+const ECONOMY_VERSION = 2;
 
+const UID_COOKIE = "rg_uid";
 export async function currentUid(): Promise<string> {
   const jar = await cookies();
-  let uid = jar.get("rg_uid")?.value;
+  let uid = jar.get(UID_COOKIE)?.value;
   if (!uid || !/^[a-f0-9-]{36}$/.test(uid)) {
     uid = randomUUID();
-    jar.set("rg_uid", uid, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+    await setUid(uid);
   }
   return uid;
+}
+/** Switch this browser to another player (after a sign-in), or to a fresh one (after signing out). */
+export async function setUid(uid: string) {
+  const jar = await cookies();
+  jar.set(UID_COOKIE, uid, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
 }
 
 export async function loadPlayer(uid: string): Promise<Player> {
@@ -33,16 +38,84 @@ export async function loadPlayer(uid: string): Promise<Player> {
       lastAllowance: 0,
       lastChatAt: 0,
       history: [],
-      totals: { races: 0, wins: 0, podiums: 0, prizes: 0 },
+      totals: { races: 0, wins: 0, podiums: 0, prizes: 0, xp: 0 },
+      v: ECONOMY_VERSION,
+      freeRaceUsed: false,
+      owned: [],
+      look: {},
+      badges: [],
     };
     await s.savePlayer(p);
   }
-  if (await settle(p)) await s.savePlayer(p);
+  let changed = false;
+  if ((p.v ?? 1) < ECONOMY_VERSION) {
+    // Play carrots from the free-play days don't carry over into bought carrots. Records stay, and
+    // everyone gets their free race.
+    p.v = ECONOMY_VERSION;
+    p.balance = 0;
+    p.freeRaceUsed = false;
+    p.totals.xp ??= p.totals.races * XP.race;
+    changed = true;
+  }
+  if (!p.payId) {
+    p.payId = randomBytes(6).toString("hex");
+    await s.setLink(`pay:${p.payId}`, p.uid);
+    changed = true;
+  }
+  if (await settle(p)) changed = true;
+  if (changed) await s.savePlayer(p);
   return p;
 }
 
-export const canClaimAllowance = (p: Player) =>
-  p.balance < ALLOWANCE_BELOW && nowSec() - p.lastAllowance > ALLOWANCE_EVERY && !p.history.some((h) => h.status === "entered");
+/** Add bought carrots once per payment. `key` is the payment's own id, so a retry can't credit twice. */
+export async function creditCarrots(uid: string, carrots: number, key: string, via: string): Promise<boolean> {
+  const s = store();
+  if (!(await s.claimLink(`paid:${key}`, uid))) return false;
+  const p = await loadPlayer(uid);
+  p.balance += carrots;
+  p.purchases = [{ key, carrots, via, at: nowSec() }, ...(p.purchases ?? [])].slice(0, 50);
+  await s.savePlayer(p);
+  await s.addChat({ nickname: "Paddock", kind: "system", at: nowSec(), text: `🥕 ${p.nickname} stocked up on carrots.` });
+  return true;
+}
+
+export async function uidForPayId(payId: string) {
+  return /^[a-f0-9]{12}$/.test(payId) ? store().getLink(`pay:${payId}`) : null;
+}
+
+// ---------- cosmetics ----------
+
+export async function buyCosmetic(p: Player, id: string) {
+  const c = COSMETICS[id];
+  if (!c) throw new Error("That item isn't in the tack shop.");
+  p.owned ??= [];
+  if (p.owned.includes(id)) throw new Error("You already own that.");
+  if (p.balance < c.price) throw new Error(`You need ${c.price.toLocaleString()} carrots for that.`);
+  p.balance -= c.price;
+  p.owned.push(id);
+  p.look = { ...(p.look ?? {}), [c.slot]: id };
+  await store().savePlayer(p);
+}
+
+export async function wearCosmetic(p: Player, slot: CosmeticSlot, id: string | null) {
+  const look = { ...(p.look ?? {}) };
+  if (id === null) delete look[slot];
+  else look[slot] = id;
+  p.look = cleanLook(look, p.owned ?? []);
+  await store().savePlayer(p);
+}
+
+function awardBadges(p: Player): boolean {
+  p.badges ??= [];
+  let changed = false;
+  for (const b of BADGES) {
+    if (!p.badges.some((x) => x.id === b.id) && b.test(p.totals)) {
+      p.badges.push({ id: b.id, at: nowSec() });
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 // ---------- results ----------
 
@@ -70,14 +143,18 @@ export async function getResult(raceId: number): Promise<FullResult | null> {
 
 async function settle(p: Player): Promise<boolean> {
   let changed = false;
+  const refund = (h: Player["history"][number]) => {
+    h.status = "refunded";
+    if (h.fee) p.balance += h.fee;
+    else if (h.fee === 0) p.freeRaceUsed = false; // the free race comes back
+  };
   for (const h of p.history) {
     if (h.status !== "entered" || nowSec() < finishTime(h.raceId)) continue;
     const r = await getResult(h.raceId);
     const lane = r ? r.field.findIndex((f) => f.uid === p.uid) : -1;
     changed = true;
     if (!r || lane < 0) {
-      h.status = "refunded";
-      p.balance += ENTRY_FEE;
+      refund(h);
       continue;
     }
     const place = r.res.order.indexOf(lane) + 1;
@@ -85,20 +162,30 @@ async function settle(p: Player): Promise<boolean> {
     h.field = r.field.length;
     h.exhibition = r.exhibition;
     p.totals.races++;
-    if (place === 1) p.totals.wins++;
+    let xp = XP.race;
     if (r.exhibition) {
-      h.status = "refunded";
-      p.balance += ENTRY_FEE;
+      // Bot horses fill the gate: the run counts for experience, but no trophies, and the fee comes back.
+      refund(h);
     } else {
       h.status = "done";
-      // Pacers never run in prize races, so places count only real entrants.
-      const prize = PRIZES[place - 1] ?? 0;
-      h.prize = prize;
-      p.balance += prize;
-      p.totals.prizes += prize;
-      if (place <= 3) p.totals.podiums++;
+      // Bots never run in trophy races, so places count only real entrants.
+      if (place <= 3) {
+        const card = getCard(h.raceId);
+        h.trophy = (["gold", "silver", "bronze"] as const)[place - 1];
+        p.totals[h.trophy] = (p.totals[h.trophy] ?? 0) + 1;
+        p.totals.podiums++;
+        xp += XP.place[place - 1];
+        if (place === 1) {
+          p.totals.wins++;
+          if (card.weather === "Rain") p.totals.rainWins = (p.totals.rainWins ?? 0) + 1;
+          if (card.distance >= 2400) p.totals.longWins = (p.totals.longWins ?? 0) + 1;
+        }
+      }
     }
+    h.xp = xp;
+    p.totals.xp = (p.totals.xp ?? 0) + xp;
   }
+  if (awardBadges(p)) changed = true;
   return changed;
 }
 
@@ -114,17 +201,21 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   const entries = await s.getEntries(raceId);
   const existing = entries.find((e) => e.uid === p.uid);
   if (!existing && entries.length >= MAX_FIELD) throw new Error("This race is full. Try the next one.");
-  if (!existing && p.balance < ENTRY_FEE) throw new Error(`You need ${ENTRY_FEE} carrots to enter.`);
+  // Each player's first race is free; after that, entry costs carrots.
+  const fee = existing ? existing.fee : p.freeRaceUsed ? ENTRY_FEE : 0;
+  if (!existing && p.balance < fee) throw new Error(`You need ${fee} carrots to enter. Grab a carrot pack first.`);
   const clean: Build = {
     name: build.name.trim(), silk: build.silk, trim: build.trim, stats: { grit: build.stats.grit, whimsy: build.stats.whimsy, spirit: build.stats.spirit },
     trait: build.trait, style: build.style, plan: [...build.plan] as Build["plan"],
     ...(build.coat !== undefined ? { coat: build.coat } : {}),
   };
-  const entry: Entry = { ...clean, uid: p.uid, owner: p.nickname, enteredAt: existing?.enteredAt ?? nowSec(), fee: ENTRY_FEE };
+  const look = cleanLook(p.look, p.owned ?? []);
+  const entry: Entry = { ...clean, uid: p.uid, owner: p.nickname, enteredAt: existing?.enteredAt ?? nowSec(), fee, ...(Object.keys(look).length ? { look } : {}) };
   await s.putEntry(raceId, entry);
   if (!existing) {
-    p.balance -= ENTRY_FEE;
-    p.history = [{ raceId, horse: clean.name, status: "entered" as const }, ...p.history].slice(0, 30);
+    p.balance -= fee;
+    if (fee === 0) p.freeRaceUsed = true;
+    p.history = [{ raceId, horse: clean.name, status: "entered" as const, fee }, ...p.history].slice(0, 30);
     await s.addChat({ nickname: "Paddock", kind: "system", at: nowSec(), text: `🐎 ${p.nickname} ponied up and entered ${clean.name}.` });
   } else {
     const h = p.history.find((x) => x.raceId === raceId);
@@ -140,11 +231,14 @@ export async function withdraw(p: Player, raceId: number) {
   if (sch.lobby !== raceId || !sch.entriesOpen) throw new Error("Entries are locked for that race.");
   const s = store();
   const entries = await s.getEntries(raceId);
-  if (!entries.some((e) => e.uid === p.uid)) throw new Error("You're not entered in that race.");
+  const mine = entries.find((e) => e.uid === p.uid);
+  if (!mine) throw new Error("You're not entered in that race.");
   await s.removeEntry(raceId, p.uid);
   const h = p.history.find((x) => x.raceId === raceId && x.status === "entered");
   if (h) h.status = "withdrawn";
-  p.balance += ENTRY_FEE;
+  const fee = mine.fee ?? ENTRY_FEE;
+  if (fee > 0) p.balance += fee;
+  else p.freeRaceUsed = false;
   await s.savePlayer(p);
 }
 
@@ -158,7 +252,7 @@ export async function announce() {
     const card = getCard(sch.live);
     const text = !r
       ? `No horses entered ${card.name}, so the track is quiet this time.`
-      : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with bot horses, fees refunded)" : ""}.`;
+      : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with bot horses: no trophies, fees refunded)" : ""}.`;
     await s.addChat({ nickname: "Track Announcer", kind: "system", at: postTime(sch.live), text });
   }
   const done = sch.lastFinished;

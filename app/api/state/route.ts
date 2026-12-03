@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { announce, canClaimAllowance, currentUid, getResult, loadPlayer } from "@/lib/game";
+import { announce, currentUid, getResult, loadPlayer } from "@/lib/game";
+import { paymentsConfig } from "@/lib/payments";
+import { googleReady } from "@/lib/google";
 import { ENTRY_LOCK, RACE_INTERVAL, RACE_WINDOW, getCard, postTime, schedule } from "@/lib/schedule";
 import { store, usingSharedStore } from "@/lib/store";
 import { cardView, rules } from "@/lib/views";
-import { normStats } from "@/lib/data";
+import { levelFor, normStats, xpForLevel } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +15,7 @@ export async function GET() {
   await announce();
   const sch = schedule();
   const s = store();
+  const xpOf = player.totals.xp ?? 0;
 
   // Lobby: who is waiting. Builds stay hidden until the gates open.
   let lobby = null;
@@ -25,8 +28,8 @@ export async function GET() {
       closesAt: postTime(sch.lobby) - ENTRY_LOCK,
       open: sch.entriesOpen,
       card: cardView(getCard(sch.lobby)),
-      entrants: entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, you: e.uid === uid })),
-      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, stats: normStats(mine.stats), trait: mine.trait, style: mine.style, plan: mine.plan } : null,
+      entrants: entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, look: e.look ?? {}, you: e.uid === uid })),
+      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, look: mine.look ?? {}, stats: normStats(mine.stats), trait: mine.trait, style: mine.style, plan: mine.plan } : null,
     };
   }
 
@@ -38,7 +41,7 @@ export async function GET() {
         exhibition: lastRes.exhibition,
         order: lastRes.res.order.map((lane) => {
           const f = lastRes.field[lane];
-          return { name: f.name, owner: f.owner, silk: f.silk, trim: f.trim, coat: f.coat, pacer: !!f.pacer, time: lastRes.res.times[lane], you: f.uid === uid };
+          return { name: f.name, owner: f.owner, silk: f.silk, trim: f.trim, coat: f.coat, look: (f as { look?: object }).look ?? {}, pacer: !!f.pacer, time: lastRes.res.times[lane], you: f.uid === uid };
         }),
       }
     : { raceId: sch.lastFinished, card: cardView(getCard(sch.lastFinished)), exhibition: false, order: [] };
@@ -51,9 +54,14 @@ export async function GET() {
     lobby,
     nextPost: sch.nextPost,
     last,
+    payments: { ...paymentsConfig(), google: googleReady() },
     player: {
       nickname: player.nickname, balance: player.balance, history: player.history.slice(0, 12),
-      totals: player.totals, canClaimAllowance: canClaimAllowance(player), lastBuild: player.lastBuild ?? null,
+      totals: player.totals, lastBuild: player.lastBuild ?? null,
+      freeRace: !player.freeRaceUsed, owned: player.owned ?? [], look: player.look ?? {}, badges: player.badges ?? [],
+      xp: xpOf, level: levelFor(xpOf), levelFloor: xpForLevel(levelFor(xpOf)), levelNext: xpForLevel(levelFor(xpOf) + 1),
+      payId: player.payId ?? null,
+      google: player.google ? { name: player.google.name ?? null, email: player.google.email ?? null } : null,
     },
     leaderboard: await s.leaderboard(8),
   });

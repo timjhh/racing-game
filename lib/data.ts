@@ -88,8 +88,63 @@ export const RACE_PREFIX = [
 ] as const;
 export const RACE_SUFFIX = ["Stakes", "Cup", "Handicap", "Sprint", "Derby", "Classic", "Plate", "Trophy"] as const;
 
-// Contest economics, in play chips. Prizes are fixed before entries open and never depend on how many enter.
-export const ENTRY_FEE = 100;
-export const PRIZES = [400, 200, 100];
-export const MIN_FOR_PRIZES = 3; // fewer real entrants -> exhibition run with bot horses, fees refunded
+// Carrot economy. Carrots are bought (1 cent = 100 carrots), spent on race entries and cosmetics,
+// and never cash out. Races award trophies, badges and progress only: carrots are never won.
+export const ENTRY_FEE = 100; // one cent's worth of carrots
+export const MIN_FOR_PRIZES = 3; // fewer real entrants -> exhibition run with bot horses, no trophies, fee refunded
 export const MAX_FIELD = 12;
+export const CARROTS_PER_CENT = 100;
+
+// Packs a player can buy. Card and Link payments have a 50 cent minimum at Stripe; only stablecoin
+// payments over MPP go down to 1 cent.
+export const PACKS = {
+  card: { cents: 50, carrots: 50 * CARROTS_PER_CENT, label: "5,000 carrots", pays: "Link or card" },
+  crypto: { cents: 1, carrots: 1 * CARROTS_PER_CENT, label: "100 carrots", pays: "Stablecoin over MPP" },
+} as const;
+export type PackId = keyof typeof PACKS;
+
+// Progress: experience for racing and placing, and levels from it.
+export const XP = { race: 10, place: [50, 30, 20] as number[] };
+export const levelFor = (xp: number) => Math.floor(Math.sqrt(xp / 40)) + 1;
+export const xpForLevel = (lvl: number) => (lvl - 1) * (lvl - 1) * 40;
+
+// Cosmetics, bought with carrots. "hat" sits on the jockey, "mane" recolours the horse's mane and tail,
+// "cloth" adds a pattern to the saddle cloth.
+export type CosmeticSlot = "hat" | "mane" | "cloth";
+export const COSMETICS: Record<string, { slot: CosmeticSlot; name: string; price: number; emoji: string }> = {
+  "hat-flower": { slot: "hat", name: "Daisy crown", price: 300, emoji: "🌼" },
+  "hat-top": { slot: "hat", name: "Top hat", price: 800, emoji: "🎩" },
+  "hat-crown": { slot: "hat", name: "Golden crown", price: 2500, emoji: "👑" },
+  "mane-rainbow": { slot: "mane", name: "Rainbow mane", price: 1500, emoji: "🌈" },
+  "mane-gold": { slot: "mane", name: "Golden mane", price: 1000, emoji: "✨" },
+  "mane-mint": { slot: "mane", name: "Mint mane", price: 400, emoji: "🍃" },
+  "cloth-stars": { slot: "cloth", name: "Starry saddle cloth", price: 600, emoji: "⭐" },
+  "cloth-hearts": { slot: "cloth", name: "Heart saddle cloth", price: 600, emoji: "💖" },
+};
+export type Look = Partial<Record<CosmeticSlot, string>>;
+export function cleanLook(look: unknown, owned: string[]): Look {
+  const out: Look = {};
+  if (!look || typeof look !== "object") return out;
+  for (const [slot, id] of Object.entries(look as Record<string, unknown>)) {
+    if (typeof id !== "string") continue;
+    const c = COSMETICS[id];
+    if (c && c.slot === slot && owned.includes(id)) out[c.slot] = id;
+  }
+  return out;
+}
+
+// Badges, earned once. Each test reads the player's totals.
+export type Totals = {
+  races: number; wins: number; podiums: number; prizes: number;
+  xp?: number; gold?: number; silver?: number; bronze?: number; rainWins?: number; longWins?: number;
+};
+export const BADGES: { id: string; name: string; emoji: string; text: string; test: (t: Totals) => boolean }[] = [
+  { id: "first-race", name: "Out of the gate", emoji: "🐴", text: "Ran your first race.", test: (t) => t.races >= 1 },
+  { id: "first-podium", name: "On the podium", emoji: "🥉", text: "Finished in the top three of a trophy race.", test: (t) => t.podiums >= 1 },
+  { id: "first-win", name: "Winner's circle", emoji: "🏆", text: "Won a trophy race.", test: (t) => t.wins >= 1 },
+  { id: "regular", name: "Regular at the rail", emoji: "🎟️", text: "Ran 10 races.", test: (t) => t.races >= 10 },
+  { id: "hat-trick", name: "Hat trick", emoji: "🎩", text: "Won 3 trophy races.", test: (t) => t.wins >= 3 },
+  { id: "mudlark", name: "Mudlark", emoji: "🌧️", text: "Won a trophy race in the rain.", test: (t) => (t.rainWins ?? 0) >= 1 },
+  { id: "stayer", name: "Long hauler", emoji: "🛤️", text: "Won a trophy race over 2400m.", test: (t) => (t.longWins ?? 0) >= 1 },
+  { id: "podium-10", name: "Podium regular", emoji: "🎖️", text: "Finished top three 10 times.", test: (t) => t.podiums >= 10 },
+];

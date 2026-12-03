@@ -327,3 +327,19 @@ footer { text-align: center; padding: 22px 0; }
   .loader-runner { animation: none; left: 50%; transform: translateX(-50%); }
   .loader-dust, .loader-text { animation: none; }
 }
+
+/* carrot shop, tack shop, progress */
+a.button { display: inline-block; background: var(--card); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 12px; padding: 6px 13px; box-shadow: 2px 2px 0 var(--ink); font-weight: 600; text-decoration: none; }
+.tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #ffe08a; color: #6b4a00; margin-left: 6px; vertical-align: middle; }
+.packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 8px 0; }
+.pack { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; border: 1px dashed rgba(0,0,0,.18); }
+.pack code { word-break: break-all; background: rgba(0,0,0,.05); padding: 4px 6px; border-radius: 6px; }
+.tack-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.tack-list { list-style: none; padding: 0; margin: 0; flex: 1; min-width: 220px; display: grid; gap: 4px; }
+.tack-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.xpbar { height: 10px; border-radius: 6px; background: rgba(0,0,0,.08); overflow: hidden; margin: 6px 0 2px; }
+.xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffc94d, #ff8a3d); }
+.trophies { display: flex; gap: 12px; margin: 8px 0 4px; font-weight: 600; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { font-size: 20px; filter: grayscale(1); opacity: .3; cursor: help; }
+.badge.got { filter: none; opacity: 1; }

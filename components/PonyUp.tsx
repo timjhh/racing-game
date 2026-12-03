@@ -112,14 +112,14 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
         </div>
         <p className="muted small">{c.twist.text} {c.weather.text !== "No effect." ? c.weather.text : ""}</p>
         <div className="prizes">
-          <span>Entry <b>{rules.entryFee}</b> 🥕</span>
-          {rules.prizes.map((p, i) => <span key={i}>{["1st", "2nd", "3rd"][i]} <b>{p}</b></span>)}
-          <span className="muted small">Prizes are fixed. Needs {rules.minForPrizes}+ entrants, otherwise it runs as an exhibition and fees are refunded.</span>
+          <span>Entry {state.player.freeRace ? <b>free</b> : <><b>{rules.entryFee}</b> 🥕</>}</span>
+          <span>🥇 +{rules.xp.place[0]} xp</span><span>🥈 +{rules.xp.place[1]} xp</span><span>🥉 +{rules.xp.place[2]} xp</span>
+          <span className="muted small">Top three win trophies. Needs {rules.minForPrizes}+ entrants, otherwise it runs as an exhibition and entries come back.</span>
         </div>
       </div>
 
       <div className="lobby">
-        <div className="eyebrow">Lobby · {realCount}/{rules.maxField} {realCount < rules.minForPrizes ? `· ${rules.minForPrizes - realCount} more for prizes` : "· prize race is on"}</div>
+        <div className="eyebrow">Lobby · {realCount}/{rules.maxField} {realCount < rules.minForPrizes ? `· ${rules.minForPrizes - realCount} more for trophies` : "· trophy race is on"}</div>
         {realCount === 0 ? <p className="muted">Nobody here yet. Pony up and be first.</p> : (
           <ul className="entrants">
             {lobby.entrants.map((e, i) => (
@@ -145,7 +145,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
           <h3>🐴 Pony up</h3>
           <div className="preview">
             <div className="preview-stage">
-              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} name={build.name || "Your horse"} size={170} />
+              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} look={state.player.look} name={build.name || "Your horse"} size={170} />
             </div>
             <div className="preview-name">{build.name.trim() || "Unnamed foal"}</div>
             <div className="preview-sub">{build.style} · {c.draft.find((d) => d.id === build.trait)?.name} · {build.plan.map((p) => EFFORT_NAMES[p]).join(" → ")}</div>
@@ -232,7 +232,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
 
           <div className="row">
             <button className="primary" disabled={busy || left < 0 || build.name.trim().length < 2} onClick={submit}>
-              {entered ? "Update my entry" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
+              {entered ? "Update my entry" : state.player.freeRace ? "🎟️ Enter free (your first race)" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
             </button>
             {entered && <button className="ghost" onClick={() => setEditing(false)}>Cancel</button>}
             <span className="muted small">Entries lock in {fmtClock(closesIn)}</span>

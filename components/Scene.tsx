@@ -175,7 +175,7 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
             ) : (
               entrants.slice(0, 12).map((e, i) => (
                 <div key={i} className={`waiting ${e.you ? "you" : ""}`} style={{ left: `${4 + (i % 6) * 15}%`, bottom: `${i < 6 ? 6 : 26}%`, zIndex: i < 6 ? 3 : 2, animationDelay: `${i * 0.37}s` }}>
-                  <HorseArt silk={e.silk} trim={e.trim} coat={e.coat} name={e.name} size={i < 6 ? 96 : 82} you={e.you} />
+                  <HorseArt silk={e.silk} trim={e.trim} coat={e.coat} look={e.look} name={e.name} size={i < 6 ? 96 : 82} you={e.you} />
                   <div className="nameplate">{e.name}<small>{e.owner}</small></div>
                 </div>
               ))
@@ -227,7 +227,7 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
                     className={`runner ${rn.you ? "you" : ""} ${behind ? "behind" : ""}`}
                     style={{ left: 0, transform: `translate3d(${(behind ? 4 : x - size * 0.85).toFixed(2)}px, 0, 0)`, bottom: `${6 + (1 - depth) * 34}%`, zIndex: 10 + lane }}
                   >
-                    <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} name={rn.name} size={size} running={!finishedLong} you={rn.you} tired={!view.done[lane] && view.energy[lane] === 0} />
+                    <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={size} running={!finishedLong} you={rn.you} tired={!view.done[lane] && view.energy[lane] === 0} />
                     <div className="tag">{behind && <b>◀ {Math.round(view.cam - view.dist[lane])}m </b>}{rn.name}</div>
                   </div>
                 );
@@ -266,7 +266,7 @@ function Podium({ race }: { race: RaceData }) {
           const rn = race.runners[lane];
           return (
             <div key={p} className={`step s${p + 1}`}>
-              <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} name={rn.name} size={p === 0 ? 110 : 88} you={rn.you} />
+              <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={p === 0 ? 110 : 88} you={rn.you} />
               <div className="block"><b>{ordinal(p + 1)}</b><span>{rn.name}</span><small>{rn.pacer ? "Bot" : rn.owner} · {fmtTime(race.times[lane])}</small></div>
             </div>
           );
