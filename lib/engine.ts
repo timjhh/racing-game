@@ -27,6 +27,8 @@ export const MAX_CARDS = 5;
 /** Every card a horse races with: the ones its streak carries plus this race's pick. */
 export const cardsOf = (b: { trait: TraitId; carried?: TraitId[] }): TraitId[] => [...(b.carried ?? []), b.trait];
 /** The prop drawn on the horse: its newest one. */
+/** Every prop the horse carries, oldest first. */
+export const propsOf = (b: { trait: TraitId; carried?: TraitId[] }): TraitId[] => cardsOf(b).filter((t) => TRAITS[t]?.prop);
 export const shownProp = (b: { trait: TraitId; carried?: TraitId[] }): TraitId | null =>
   [...cardsOf(b)].reverse().find((t) => TRAITS[t]?.prop) ?? null;
 

@@ -235,7 +235,7 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
                     className={`runner ${rn.you ? "you" : ""} ${behind ? "behind" : ""}`}
                     style={{ left: 0, transform: `translate3d(${(behind ? 4 : x - size * 0.85).toFixed(2)}px, 0, 0)`, bottom: `${6 + (1 - depth) * 34}%`, zIndex: 10 + lane }}
                   >
-                    <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={size} running={!finishedLong} you={rn.you} tired={!view.done[lane] && view.energy[lane] === 0} prop={rn.prop ?? undefined} snow={race.card.going === "Snowy"} />
+                    <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={size} running={!finishedLong} you={rn.you} tired={!view.done[lane] && view.energy[lane] === 0} prop={rn.prop ?? undefined} props={rn.props} snow={race.card.going === "Snowy"} />
                     <div className="tag">{behind && <b>◀ {Math.round(view.cam - view.dist[lane])}m </b>}{rn.name}</div>
                   </div>
                 );
@@ -274,7 +274,7 @@ function Podium({ race }: { race: RaceData }) {
           const rn = race.runners[lane];
           return (
             <div key={p} className={`step s${p + 1}`}>
-              <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={p === 0 ? 110 : 88} you={rn.you} prop={rn.prop ?? undefined} />
+              <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} look={rn.look} name={rn.name} size={p === 0 ? 110 : 88} you={rn.you} prop={rn.prop ?? undefined} props={rn.props} />
               <div className="block"><b>{ordinal(p + 1)}</b><span>{rn.name}</span><small>{rn.pacer ? "Bot" : rn.owner} · {fmtTime(race.times[lane])}</small></div>
             </div>
           );

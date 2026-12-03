@@ -60,7 +60,7 @@ export type GameState = {
 export type RaceData = {
   raceId: number; postTime: number; raceWindow: number; frameStep: number; exhibition: boolean; card: CardView;
   empty?: boolean;
-  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; you: boolean; stats: Stats; trait: string; cards?: number; prop: string | null; style: string; plan: string[] }[];
+  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; you: boolean; stats: Stats; trait: string; cards?: number; prop: string | null; props?: string[]; style: string; plan: string[] }[];
   frames: number[][]; energy: number[][];
   events: { t: number; lane: number; kind: string; text: string }[];
   order: number[]; times: number[]; duration: number;

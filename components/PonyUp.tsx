@@ -40,7 +40,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
   const carried = streak?.cards ?? [];
   const pick = lobby.myDraft.find((d) => d.id === build.trait);
   const allCards = [...carried, ...(pick ? [pick] : [])];
-  const shownProp = [...allCards].reverse().find((d) => d.prop)?.id;
+  const heldProps = allCards.filter((d) => d.prop).map((d) => d.id);
   const [now, setNow] = useState(Date.now() / 1000 + offset);
 
   useEffect(() => {
@@ -155,7 +155,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
           <h3>🐴 Pony up</h3>
           <div className="preview">
             <div className="preview-stage">
-              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} look={state.player.look} name={build.name || "Your horse"} size={170} prop={shownProp} running={!!shownProp} />
+              <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} look={state.player.look} name={build.name || "Your horse"} size={170} props={heldProps} running={heldProps.length > 0} />
             </div>
             <div className="preview-name">{build.name.trim() || "Unnamed foal"}</div>
             <div className="preview-sub">{build.style} · {allCards.map((d) => d.name).join(" + ")} · {build.plan.map((p) => EFFORT_NAMES[p]).join(" → ")}</div>

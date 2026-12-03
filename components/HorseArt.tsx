@@ -36,20 +36,23 @@ function Coil({ x }: { x: number }) {
 }
 
 function HorseArt({
-  silk, trim, name, coat, look, running = false, size = 120, you = false, tired = false, flip = false, prop, snow = false,
+  silk, trim, name, coat, look, running = false, size = 120, you = false, tired = false, flip = false, prop, props, snow = false,
 }: {
   silk: string; trim: string; name: string; coat?: number; look?: Look; running?: boolean; size?: number; you?: boolean; tired?: boolean; flip?: boolean;
-  prop?: PropId | string; snow?: boolean;
+  prop?: PropId | string; props?: (PropId | string)[]; snow?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
+  // A horse on a streak carries every prop it has kept, all drawn at once.
+  const held = new Set([...(props ?? []), ...(prop ? [prop] : [])]);
+  const has = (id: string) => held.has(id);
   // A chosen coat wins; older entries without one fall back to a colour worked out from the name.
   const c = coat !== undefined && COATS[coat] ? COATS[coat] : coatFor(name || "horse");
   // Tack-shop cosmetics: a mane colour (also used for the tail), a hat for the jockey, a saddle cloth pattern.
   const rainbow = look?.mane === "mane-rainbow";
   const mane = rainbow ? `url(#rb${uid})` : (look?.mane && MANES[look.mane]) || c.dark;
-  const cls = `horse ${running ? "running" : "idle"} ${tired ? "tired" : ""} ${prop === "skis" ? "sliding" : ""} ${prop === "springs" ? "bouncing" : ""}`;
-  const hoof = prop === "horseshoes" ? `url(#dh${uid})` : "#2b211a";
-  const springs = prop === "springs";
+  const cls = `horse ${running ? "running" : "idle"} ${tired ? "tired" : ""} ${has("skis") ? "sliding" : ""} ${has("springs") ? "bouncing" : ""}`;
+  const hoof = has("horseshoes") ? `url(#dh${uid})` : "#2b211a";
+  const springs = has("springs");
   return (
     <svg className={cls} width={size} height={size * 0.8} viewBox="0 0 125 100" style={flip ? { transform: "scaleX(-1)" } : undefined} aria-label={name}>
       <defs>
@@ -59,12 +62,12 @@ function HorseArt({
             <stop offset="0.75" stopColor="#5ab4ff" /><stop offset="1" stopColor="#b57bff" />
           </linearGradient>
         )}
-        {prop === "horseshoes" && (
+        {has("horseshoes") && (
           <linearGradient id={`dh${uid}`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#ffffff" /><stop offset="0.45" stopColor="#9fe8ff" /><stop offset="1" stopColor="#3fb6e8" />
           </linearGradient>
         )}
-        {prop === "lantern" && (
+        {has("lantern") && (
           <radialGradient id={`lg${uid}`}>
             <stop offset="0" stopColor="#fff3a8" stopOpacity="0.9" /><stop offset="1" stopColor="#ffd84d" stopOpacity="0" />
           </radialGradient>
@@ -72,13 +75,13 @@ function HorseArt({
       </defs>
       {you && <ellipse cx="60" cy="94" rx="44" ry="6" fill="#ffc94d" opacity="0.7" />}
       <ellipse cx="60" cy="94" rx="36" ry="4.5" fill="#000" opacity="0.18" className="shadow" />
-      {prop === "skis" && running && snow && (
+      {has("skis") && running && snow && (
         <g className="spray" fill="#fff" stroke="#cfe0ef" strokeWidth="0.5">
           <circle cx="16" cy="88" r="3" /><circle cx="10" cy="85" r="2.2" /><circle cx="5" cy="89" r="1.6" />
         </g>
       )}
       <g className="rig">
-      {prop === "kite" && (
+      {has("kite") && (
         <g className="kite-wrap">
           <path d="M83 37 Q 52 22 16 4" stroke="#6b4a1a" strokeWidth="0.6" fill="none" />
           <g className="kite">
@@ -88,7 +91,7 @@ function HorseArt({
           </g>
         </g>
       )}
-      {prop === "skis" && (
+      {has("skis") && (
         <path d="M14 89 L 96 89 Q 104 89 106 83.5 L 108.5 84.5 Q 106 92 96 92 L 14 92 Q 12 90.5 14 89 Z" fill="#d6453d" stroke="#3b2a1a" strokeWidth="0.9" />
       )}
       <g className="legs-back">
@@ -114,7 +117,7 @@ function HorseArt({
         <circle cx="104.1" cy="21.8" r="1.5" fill="#2b211a" />
         <circle cx="104.6" cy="21.1" r="0.5" fill="#fff" />
         <path d="M101.2 19.6 C 102.4 18.3, 104.6 18.2, 106 19.4" stroke="#2b211a" strokeWidth="0.8" fill="none" strokeLinecap="round" />
-        {prop === "shades" && (
+        {has("shades") && (
           <g>
             <path d="M97 17.5 L 100.4 20.4" stroke="#1d1d1f" strokeWidth="1.1" strokeLinecap="round" />
             <ellipse cx="104" cy="21.6" rx="4" ry="3.1" fill="#1d1d1f" />
@@ -144,7 +147,7 @@ function HorseArt({
             <path d="M63 44.5 c-2.6-1.9-3.1-3.6-1.9-4.5 .9-.6 1.7-.2 1.9.5 .2-.7 1-1.1 1.9-.5 1.2.9 .7 2.6-1.9 4.5Z" />
           </g>
         )}
-        {prop === "poster" && (
+        {has("poster") && (
           <g>
             <path d="M44 40 L 40 41 M44 51 L 40 51" stroke="#3b2a1a" strokeWidth="1" />
             <rect x="26" y="37" width="15" height="19" rx="1" fill="#fff8e7" stroke="#6b4a1a" strokeWidth="1.2" />
@@ -156,7 +159,7 @@ function HorseArt({
             <text x="33.5" y="55.4" fontSize="2.4" textAnchor="middle" fill="#1f4fa8" fontWeight="700">BIG RED</text>
           </g>
         )}
-        {prop === "bedazzler" && (
+        {has("bedazzler") && (
           <g className="gems">
             {GEMS.map(([x, y, col], i) => (
               <circle key={i} cx={x} cy={y} r="1.5" fill={col} stroke="#9a7bb8" strokeWidth="0.4" style={{ animationDelay: `${(i % 4) * 0.3}s` }} />
@@ -190,7 +193,7 @@ function HorseArt({
             </g>
           )}
           <path d="M56 40 L 58 52" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
-          {prop === "umbrella" && (
+          {has("umbrella") && (
             <g>
               <path d="M82 37 L 82 -4" stroke="#3b2a1a" strokeWidth="1.2" />
               <path d="M82 37 q 0 2.5 -2.2 2.5" stroke="#3b2a1a" strokeWidth="1.2" fill="none" />
@@ -198,8 +201,8 @@ function HorseArt({
               <path d="M82 -13.5 Q 77 -9 73 -3 M82 -13.5 Q 87 -9 91 -3" stroke="#ffe066" strokeWidth="1" fill="none" />
             </g>
           )}
-          {prop === "skis" && <path d="M82 37 L 60 88" stroke="#8a8f96" strokeWidth="1.1" strokeLinecap="round" />}
-          {prop === "lantern" && (
+          {has("skis") && <path d="M82 37 L 60 88" stroke="#8a8f96" strokeWidth="1.1" strokeLinecap="round" />}
+          {has("lantern") && (
             <g>
               <path d="M83 37 L 113 -4" stroke="#6b4a1a" strokeWidth="1.2" strokeLinecap="round" />
               <path d="M113 -4 L 113 0" stroke="#3b2a1a" strokeWidth="0.8" />
@@ -214,10 +217,10 @@ function HorseArt({
         <g className="leg leg-b"><rect x="40" y="58" width="6" height="28" rx="3" fill={c.body} /><rect x="39" y="84" width="8" height="5" rx="2" fill={hoof} />{springs && <Coil x={40.5} />}</g>
         <g className="leg leg-a"><rect x="72" y="58" width="6" height="28" rx="3" fill={c.body} /><rect x="71" y="84" width="8" height="5" rx="2" fill={hoof} />{springs && <Coil x={72.5} />}</g>
       </g>
-      {prop === "skis" && (
+      {has("skis") && (
         <path d="M22 89.5 L 102 89.5 Q 110 89.5 112 84 L 114.5 85 Q 112 92.5 102 92.5 L 22 92.5 Q 20 91 22 89.5 Z" fill="#ef5a50" stroke="#3b2a1a" strokeWidth="0.9" />
       )}
-      {prop === "horseshoes" && (
+      {has("horseshoes") && (
         <g className="gems" fill="#fff">
           {[37, 81, 43, 75].map((x, i) => <path key={x} d={`M${x} 82 l 0.8 1.8 1.8 0.8 -1.8 0.8 -0.8 1.8 -0.8 -1.8 -1.8 -0.8 1.8 -0.8 Z`} style={{ animationDelay: `${i * 0.25}s` }} />)}
         </g>
