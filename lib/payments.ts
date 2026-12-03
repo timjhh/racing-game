@@ -1,6 +1,6 @@
 // Buying carrots. Two ways in:
 //  - a 50 cent pack (5,000 carrots) through Stripe Checkout, which offers Link and cards;
-//  - a 1 cent pack (100 carrots) over MPP, paid in stablecoin (USDC on Tempo), for wallets and agents.
+//  - 1 cent packs (100 carrots each) over MPP, paid in stablecoin on Tempo, for wallets and agents (lib/mpp.ts).
 // Card and Link payments can't go below 50 cents at Stripe, so the 1 cent pack is stablecoin only.
 //
 // This branch only ever talks to a Stripe sandbox: it refuses any key that isn't a test key. Taking real
@@ -10,7 +10,6 @@ import { PACKS } from "./data";
 
 export type PaymentsConfig = {
   card: boolean; // Checkout (Link or card) is set up
-  crypto: boolean; // MPP stablecoin is set up
   testMode: true;
 };
 
@@ -31,7 +30,6 @@ export function paymentsConfig(): PaymentsConfig {
   }
   return {
     card: !!key,
-    crypto: !!key && !!process.env.STRIPE_PROFILE_ID?.startsWith("profile_test_"),
     testMode: true,
   };
 }

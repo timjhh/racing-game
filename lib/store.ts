@@ -37,6 +37,8 @@ export type Player = {
   payId?: string; // public id other people or agents can pay carrots to
   google?: { sub: string; email?: string; name?: string };
   purchases?: { key: string; carrots: number; via: string; at: number }[];
+  linkCode?: { code: string; expires: number }; // the one agent link code that's open right now
+  agents?: { id: string; name: string; at: number; hash: string }[]; // AI agents linked to this player
 };
 
 export type LeaderRow = { nickname: string; xp: number; wins: number };
@@ -58,6 +60,7 @@ export interface Store {
   setLink(key: string, uid: string): Promise<void>;
   /** Permanently claim a key (e.g. a payment id) for a uid. True only for the first claim. */
   claimLink(key: string, uid: string): Promise<boolean>;
+  deleteLink(key: string): Promise<void>;
 }
 
 const xpOf = (p: Player) => p.totals.xp ?? 0;
@@ -126,6 +129,9 @@ class MemoryStore implements Store {
     if (this.links.has(key)) return false;
     this.links.set(key, uid);
     return true;
+  }
+  async deleteLink(key: string) {
+    this.links.delete(key);
   }
 }
 
@@ -196,6 +202,9 @@ class RedisStore implements Store {
   }
   async claimLink(key: string, uid: string) {
     return (await this.cmd<string | null>("SET", `${PREFIX}:link:${key}`, uid, "NX")) === "OK";
+  }
+  async deleteLink(key: string) {
+    await this.cmd("DEL", `${PREFIX}:link:${key}`);
   }
 }
 
@@ -283,6 +292,9 @@ class PgStore implements Store {
     const rows = await this.q(`INSERT INTO ${PREFIX}_flags (key) VALUES ($1) ON CONFLICT (key) DO NOTHING RETURNING key`, [key]);
     if (Math.random() < 0.02) await this.q(`DELETE FROM ${PREFIX}_flags WHERE created_at < now() - interval '3 days'`);
     return rows.length === 1;
+  }
+  async deleteLink(key: string) {
+    await this.q(`DELETE FROM ${PREFIX}_links WHERE key = $1`, [key]);
   }
   async leaderboard(n: number) {
     const rows = await this.q(`SELECT nickname, balance, data FROM ${PREFIX}_players WHERE races > 0 ORDER BY balance DESC LIMIT $1`, [n]);

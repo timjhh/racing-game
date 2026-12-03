@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { announce, currentUid, getResult, loadPlayer } from "@/lib/game";
 import { paymentsConfig } from "@/lib/payments";
 import { googleReady } from "@/lib/google";
+import { mppMode } from "@/lib/mpp";
+import { agentList } from "@/lib/agents";
 import { ENTRY_LOCK, RACE_INTERVAL, RACE_WINDOW, getCard, postTime, schedule } from "@/lib/schedule";
 import { store, usingSharedStore } from "@/lib/store";
 import { cardView, rules } from "@/lib/views";
@@ -54,13 +56,14 @@ export async function GET() {
     lobby,
     nextPost: sch.nextPost,
     last,
-    payments: { ...paymentsConfig(), google: googleReady() },
+    payments: { ...paymentsConfig(), crypto: mppMode() !== null, cryptoNetwork: mppMode(), google: googleReady() },
     player: {
       nickname: player.nickname, balance: player.balance, history: player.history.slice(0, 12),
       totals: player.totals, lastBuild: player.lastBuild ?? null,
       freeRace: !player.freeRaceUsed, owned: player.owned ?? [], look: player.look ?? {}, badges: player.badges ?? [],
       xp: xpOf, level: levelFor(xpOf), levelFloor: xpForLevel(levelFor(xpOf)), levelNext: xpForLevel(levelFor(xpOf) + 1),
       payId: player.payId ?? null,
+      agents: agentList(player),
       google: player.google ? { name: player.google.name ?? null, email: player.google.email ?? null } : null,
     },
     leaderboard: await s.leaderboard(8),

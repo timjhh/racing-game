@@ -40,7 +40,7 @@ export type GameState = {
     raceId: number; card: CardView; exhibition: boolean;
     order: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; time: number; you: boolean }[];
   };
-  payments: { card: boolean; crypto: boolean; testMode: boolean; google: boolean };
+  payments: { card: boolean; crypto: boolean; cryptoNetwork: "stripe-sandbox" | "testnet" | null; testMode: boolean; google: boolean };
   player: {
     nickname: string; balance: number;
     history: {
@@ -52,6 +52,7 @@ export type GameState = {
     freeRace: boolean; owned: string[]; look: Look; badges: { id: string; at: number }[];
     xp: number; level: number; levelFloor: number; levelNext: number;
     payId: string | null;
+    agents: { id: string; name: string; at: number }[];
     google: { name: string | null; email: string | null } | null;
   };
   leaderboard: { nickname: string; xp: number; wins: number }[];

@@ -4,6 +4,7 @@ import Scene from "./Scene";
 import PonyUp from "./PonyUp";
 import Loader from "./Loader";
 import { CarrotShop, Progress, TackShop } from "./Shop";
+import Agents from "./Agents";
 import { ChatMessage, GameState, fmtClock, ordinal } from "./types";
 
 export default function Game() {
@@ -89,7 +90,8 @@ export default function Game() {
           ) : (
             <div className="panel notice">🏇 They&apos;re racing! The lobby for the next race opens the moment this one finishes.</div>
           )}
-          <CarrotShop state={state} />
+          <CarrotShop state={state} refresh={refresh} />
+          <Agents state={state} refresh={refresh} />
           <TackShop state={state} refresh={refresh} />
           <HowToPlay state={state} />
         </section>

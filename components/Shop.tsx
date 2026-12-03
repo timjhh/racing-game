@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import HorseArt from "./HorseArt";
+import Wallet from "./Wallet";
 import { GameState, Look } from "./types";
 
 // Carrot packs, the tack shop (cosmetics) and the player's progress.
 
-export function CarrotShop({ state }: { state: GameState }) {
+export function CarrotShop({ state, refresh }: { state: GameState; refresh: () => void }) {
   const pay = state.payments;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -24,7 +25,6 @@ export function CarrotShop({ state }: { state: GameState }) {
     }
   }
 
-  const mppUrl = typeof window !== "undefined" && state.player.payId ? `${window.location.origin}/api/buy/mpp?to=${state.player.payId}` : "";
   return (
     <div className="panel shop" id="carrots">
       <div className="eyebrow">🥕 Carrot shop {pay.testMode && <span className="tag">test mode</span>}</div>
@@ -37,19 +37,12 @@ export function CarrotShop({ state }: { state: GameState }) {
         </div>
         <div className="pack">
           <b>{crypto.label}</b>
-          <span>${(crypto.cents / 100).toFixed(2)} · {crypto.pays}</span>
-          {pay.crypto && mppUrl ? (
-            <>
-              <code className="small">npx mppx {mppUrl}</code>
-              <button onClick={() => navigator.clipboard?.writeText(`npx mppx ${mppUrl}`)}>Copy</button>
-            </>
-          ) : (
-            <button disabled>Coming soon</button>
-          )}
+          <span>${(crypto.cents / 100).toFixed(2)} each · from a crypto wallet</span>
+          <Wallet state={state} refresh={refresh} />
         </div>
       </div>
       {err && <div className="muted small">{err}</div>}
-      {pay.testMode && <p className="muted small">Test mode: no real money moves. Use Stripe&apos;s test card 4242 4242 4242 4242.</p>}
+      {pay.testMode && <p className="muted small">Test mode: no real money moves. Cards: use Stripe&apos;s test card 4242 4242 4242 4242. Crypto: test dollars on Tempo&apos;s test network, worth nothing.</p>}
     </div>
   );
 }
