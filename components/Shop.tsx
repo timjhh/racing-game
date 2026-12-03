@@ -97,7 +97,10 @@ export function Progress({ state }: { state: GameState }) {
   const earned = new Set(p.badges.map((b) => b.id));
   return (
     <div className="panel">
-      <div className="eyebrow">⭐ Level {p.level}</div>
+      <div className="eyebrow level-head">
+        <span>⭐ Level {p.level}</span>
+        {!p.google && state.payments.google && <a className="level-signin" href="/api/auth/google">Sign in to track your progress</a>}
+      </div>
       <div className="xpbar" title={`${p.xp} xp`}><i style={{ width: `${pct}%` }} /></div>
       <div className="muted small">{p.xp - p.levelFloor} / {span} xp to level {p.level + 1}</div>
       <div className="trophies">

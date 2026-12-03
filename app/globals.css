@@ -410,3 +410,7 @@ button.linkish { background: none; border: none; box-shadow: none; text-decorati
 .field.streak > span:first-child { color: #c2410c; }
 .tcard.kept { border: 2.5px dashed var(--ink); box-shadow: 2px 2px 0 var(--ink); background-color: #fff1e0; background-image: radial-gradient(#ffd7a8 1px, transparent 1.2px); }
 .tcard.kept.prop { background-color: #ffe9d1; }
+
+/* Guests: a nudge to sign in beside their level */
+.level-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.level-signin { font-size: 12.5px; font-weight: 700; color: #1a73e8; text-decoration: underline; text-transform: none; letter-spacing: 0; }
