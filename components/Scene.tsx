@@ -101,22 +101,44 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
     };
   }, [live, race?.raceId]);
 
+  // The shown clock runs at real speed and eases toward the server clock, so a corrected
+  // offset never makes the horses jump.
+  const offsetRef = useRef(offset);
+  offsetRef.current = offset;
   useEffect(() => {
     let id = 0;
-    const tick = () => {
-      setNow(Date.now() / 1000 + offset);
+    let shown = Date.now() / 1000 + offsetRef.current;
+    let last = performance.now();
+    const tick = (ts: number) => {
+      const dt = Math.min(0.25, Math.max(0, (ts - last) / 1000));
+      last = ts;
+      const target = Date.now() / 1000 + offsetRef.current;
+      shown += dt;
+      const err = target - shown;
+      shown = Math.abs(err) > 2 ? target : shown + err * Math.min(1, dt * 1.5);
+      setNow(shown);
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [offset]);
+  }, []);
 
   const t = live ? now - live.postTime : 0;
   const view = useMemo(() => {
     if (!live || !race || race.empty || race.raceId !== live.raceId) return null;
-    const i = Math.max(0, Math.min(race.frames.length - 1, t / race.frameStep));
-    const a = Math.floor(i), b = Math.min(race.frames.length - 1, a + 1), f = i - a;
-    const dist = race.frames[a].map((d, k) => d + (race.frames[b][k] - d) * f);
+    const fr = race.frames;
+    const last = fr.length - 1;
+    const i = Math.max(0, Math.min(last, t / race.frameStep));
+    const a = Math.floor(i), b = Math.min(last, a + 1), f = i - a;
+    const a0 = Math.max(0, a - 1), b1 = Math.min(last, b + 1);
+    // Cubic (Catmull-Rom) curve through the frames: position and speed both change smoothly.
+    const dist = fr[a].map((p1, k) => {
+      const p0 = fr[a0][k], p2 = fr[b][k], p3 = fr[b1][k];
+      const m1 = (p2 - p0) / (b - a0 || 1), m2 = (p3 - p1) / (b1 - a || 1);
+      const f2 = f * f, f3 = f2 * f;
+      const d = (2 * f3 - 3 * f2 + 1) * p1 + (f3 - 2 * f2 + f) * m1 + (-2 * f3 + 3 * f2) * p2 + (f3 - f2) * m2;
+      return Math.max(Math.min(p1, p2), Math.min(Math.max(p1, p2), d));
+    });
     const energy = race.energy[a];
     const done = race.times.map((ft) => t >= ft);
     const standings = dist
@@ -203,7 +225,7 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
                   <div
                     key={lane}
                     className={`runner ${rn.you ? "you" : ""} ${behind ? "behind" : ""}`}
-                    style={{ left: behind ? 4 : x - size * 0.85, bottom: `${6 + (1 - depth) * 34}%`, zIndex: 10 + lane }}
+                    style={{ left: 0, transform: `translate3d(${(behind ? 4 : x - size * 0.85).toFixed(2)}px, 0, 0)`, bottom: `${6 + (1 - depth) * 34}%`, zIndex: 10 + lane }}
                   >
                     <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} name={rn.name} size={size} running={!finishedLong} you={rn.you} tired={!view.done[lane] && view.energy[lane] === 0} />
                     <div className="tag">{behind && <b>◀ {Math.round(view.cam - view.dist[lane])}m </b>}{rn.name}</div>
@@ -245,7 +267,7 @@ function Podium({ race }: { race: RaceData }) {
           return (
             <div key={p} className={`step s${p + 1}`}>
               <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} name={rn.name} size={p === 0 ? 110 : 88} you={rn.you} />
-              <div className="block"><b>{ordinal(p + 1)}</b><span>{rn.name}</span><small>{rn.pacer ? "AI horse" : rn.owner} · {fmtTime(race.times[lane])}</small></div>
+              <div className="block"><b>{ordinal(p + 1)}</b><span>{rn.name}</span><small>{rn.pacer ? "Bot" : rn.owner} · {fmtTime(race.times[lane])}</small></div>
             </div>
           );
         })}
@@ -287,7 +309,7 @@ function LiveBoard({ race, view }: { race: RaceData; view: View }) {
                 {race.order.map((lane) => {
                   const rn = race.runners[lane];
                   return (
-                    <tr key={lane}><td>{rn.name}</td><td>{rn.pacer ? "AI" : rn.owner}</td>
+                    <tr key={lane}><td>{rn.name}</td><td>{rn.pacer ? "Bot" : rn.owner}</td>
                       <td>{rn.stats.grit}</td><td>{rn.stats.whimsy}</td><td>{rn.stats.spirit}</td>
                       <td>{rn.trait}</td><td>{rn.style}</td><td>{rn.plan.join(" / ")}</td></tr>
                   );
@@ -309,7 +331,7 @@ function LastResult({ state }: { state: GameState }) {
       <span className="lr-label">Last race · {last.card.name}{last.exhibition ? " (exhibition)" : ""}</span>
       {last.order.slice(0, 3).map((o, i) => (
         <span key={i} className={`lr-item ${o.you ? "you" : ""}`}>
-          {["🥇", "🥈", "🥉"][i]} <b>{o.name}</b> <small>{o.pacer ? "AI" : o.owner}</small>
+          {["🥇", "🥈", "🥉"][i]} <b>{o.name}</b> <small>{o.pacer ? "Bot" : o.owner}</small>
         </span>
       ))}
     </div>

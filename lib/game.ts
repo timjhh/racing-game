@@ -158,7 +158,7 @@ export async function announce() {
     const card = getCard(sch.live);
     const text = !r
       ? `No horses entered ${card.name}, so the track is quiet this time.`
-      : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with AI horses, fees refunded)" : ""}.`;
+      : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with bot horses, fees refunded)" : ""}.`;
     await s.addChat({ nickname: "Track Announcer", kind: "system", at: postTime(sch.live), text });
   }
   const done = sch.lastFinished;

@@ -91,5 +91,5 @@ export const RACE_SUFFIX = ["Stakes", "Cup", "Handicap", "Sprint", "Derby", "Cla
 // Contest economics, in play chips. Prizes are fixed before entries open and never depend on how many enter.
 export const ENTRY_FEE = 100;
 export const PRIZES = [400, 200, 100];
-export const MIN_FOR_PRIZES = 3; // fewer real entrants -> exhibition run with AI horses, fees refunded
+export const MIN_FOR_PRIZES = 3; // fewer real entrants -> exhibition run with bot horses, fees refunded
 export const MAX_FIELD = 12;

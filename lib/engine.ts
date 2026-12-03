@@ -111,10 +111,10 @@ export function aiHorses(count: number, card: Card): Runner[] {
     }
     const effort = () => (1 + Math.floor(r() * 3)) as Effort;
     out.push({
-      name: `${names[i % names.length]} (AI)`, silk: silks[i % silks.length][0], trim: silks[i % silks.length][1],
+      name: `${names[i % names.length]} (Bot)`, silk: silks[i % silks.length][0], trim: silks[i % silks.length][1],
       coat: Math.floor(r() * COAT_COUNT), stats, trait: pick(r, card.draft),
       style: pick(r, ["Front-runner", "Stalker", "Closer"] as Style[]), plan: [effort(), effort(), effort()],
-      owner: "AI", pacer: true, enteredAt: Number.MAX_SAFE_INTEGER - 10 + i,
+      owner: "Bot", pacer: true, enteredAt: Number.MAX_SAFE_INTEGER - 10 + i,
     });
   }
   return out;

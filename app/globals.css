@@ -118,7 +118,7 @@ footer { text-align: center; padding: 22px 0; }
 .gate span { width: 12px; height: 100%; background: repeating-linear-gradient(#7cc35b 0 14px, #fff 14px 20px); border: 2px solid var(--ink); border-radius: 4px; }
 .gate.open { bottom: 3%; }
 .lanes { position: absolute; inset: 0; z-index: 7; }
-.runner { position: absolute; transition: left 0.05s linear; }
+.runner { position: absolute; will-change: transform; }
 .runner .tag { position: absolute; top: -16px; left: 10px; white-space: nowrap; background: rgba(255, 250, 240, 0.92); border: 2px solid var(--ink); border-radius: 8px; padding: 0 6px; font: 600 11.5px var(--head); }
 .runner.you .tag { background: var(--sun); }
 .runner.behind { opacity: 0.85; }

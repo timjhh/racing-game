@@ -1,4 +1,5 @@
 "use client";
+import { memo } from "react";
 // A cartoon racehorse with its jockey, drawn in SVG. Silks colour the jockey and saddle cloth.
 
 export const COATS = [
@@ -17,7 +18,7 @@ export function coatFor(name: string) {
   return COATS[h % COATS.length];
 }
 
-export default function HorseArt({
+function HorseArt({
   silk, trim, name, coat, running = false, size = 120, you = false, tired = false, flip = false,
 }: {
   silk: string; trim: string; name: string; coat?: number; running?: boolean; size?: number; you?: boolean; tired?: boolean; flip?: boolean;
@@ -83,3 +84,5 @@ export default function HorseArt({
     </svg>
   );
 }
+
+export default memo(HorseArt);

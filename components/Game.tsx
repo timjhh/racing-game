@@ -27,13 +27,18 @@ export default function Game() {
     return () => clearTimeout(id);
   }, [ready]);
 
+  const samples = useRef<{ rtt: number; off: number }[]>([]);
   const refresh = useCallback(async () => {
     try {
       const t0 = Date.now();
       const r = await fetch("/api/state", { cache: "no-store" });
       const d = (await r.json()) as GameState;
       const t1 = Date.now();
-      setOffset(d.now - (t0 + t1) / 2000);
+      // Keep the clock estimate from the quickest of the last few round trips, so network jitter
+      // doesn't nudge the race clock back and forth every poll.
+      samples.current = [...samples.current, { rtt: t1 - t0, off: d.now - (t0 + t1) / 2000 }].slice(-10);
+      const best = samples.current.reduce((a, b) => (b.rtt < a.rtt ? b : a));
+      setOffset((o) => (Math.abs(o - best.off) > 0.05 ? best.off : o));
       setState(d);
       setError(null);
     } catch {
@@ -238,7 +243,7 @@ function HowToPlay({ state }: { state: GameState }) {
         <li>To enter, you pony up {r.entryFee} carrots and build a horse for that race: name it, spread {r.statPoints} points across Grit, Whimsy and Spirit, pick one of the race&apos;s three trait cards, choose a running style and a pace plan.</li>
         <li>Every race card is different: distance, ground, weather and a twist. That is the roguelike part. A build that wins a short firm sprint can run out of gas in a long heavy race.</li>
         <li>No dice are rolled during a race. The same field on the same card always finishes the same way, so the builds and plans decide it. Ties go to whoever entered first.</li>
-        <li>You race other players, never the house. Prizes are fixed before entries open: {r.prizes.join(", ")} carrots for 1st to 3rd. With fewer than {r.minForPrizes} entrants it runs as an exhibition: AI horses with random stats fill the gate, they never win prizes, and everyone is refunded.</li>
+        <li>You race other players, never the house. Prizes are fixed before entries open: {r.prizes.join(", ")} carrots for 1st to 3rd. With fewer than {r.minForPrizes} entrants it runs as an exhibition: bot horses with random stats fill the gate, they never win prizes, and everyone is refunded.</li>
         <li>Use the practice gallop to test your build on the race&apos;s conditions before you enter.</li>
       </ul>
     </details>
