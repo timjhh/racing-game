@@ -82,16 +82,16 @@ function packParams(uid: string): Record<string, string> {
   };
 }
 
-/** Embedded Checkout for the 50 cent pack: Stripe's own payment form inside the game, so the buyer never leaves the page.
- *  Cards finish in place; a payment method that has to visit its bank comes back through return_url. */
+/** Checkout Elements for the 50 cent pack: Stripe's Payment Element drawn inside the game, at the shop's full width,
+ *  with the game's own Pay button. Cards finish in place; a payment method that has to visit its bank comes back
+ *  through return_url. */
 export async function createEmbeddedCheckout(uid: string, origin: string): Promise<{ id: string; clientSecret: string }> {
   const s = await stripeApi<CheckoutSession>(
     "POST",
     "checkout/sessions",
     {
       ...packParams(uid),
-      ui_mode: "embedded_page",
-      redirect_on_completion: "if_required",
+      ui_mode: "elements",
       return_url: `${origin}/api/buy/return?session_id={CHECKOUT_SESSION_ID}`,
     },
     "2026-11-18.endive",

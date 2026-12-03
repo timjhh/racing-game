@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { loadStripe, type StripeEmbeddedCheckout } from "@stripe/stripe-js";
+import { loadStripe, type StripeCheckoutElementsSdk, type StripeCheckoutLoadActionsSuccess } from "@stripe/stripe-js";
 import HorseArt from "./HorseArt";
 import Wallet from "./Wallet";
 import { GameState, Look } from "./types";
@@ -14,21 +14,32 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
   const card = state.rules.packs.find((p) => p.id === "card")!;
   const crypto = state.rules.packs.find((p) => p.id === "crypto")!;
 
-  // In-game checkout: Stripe's form opens right here in the carrot shop, and the carrots land without leaving the page.
+  // In-game checkout: Stripe's Payment Element opens right here in the carrot shop, as wide as the shop, and the
+  // carrots land without leaving the page.
   const [open, setOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [ready, setReady] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  const holder = useRef<HTMLDivElement>(null);
-  const live = useRef<StripeEmbeddedCheckout | null>(null);
+  const contactBox = useRef<HTMLDivElement>(null);
+  const payBox = useRef<HTMLDivElement>(null);
+  const live = useRef<{ sdk: StripeCheckoutElementsSdk; actions: StripeCheckoutLoadActionsSuccess; id: string } | null>(null);
 
-  function closeCheckout() {
-    live.current?.destroy();
+  function teardown() {
+    const sdk = live.current?.sdk;
+    sdk?.getPaymentElement()?.destroy();
+    sdk?.getContactDetailsElement()?.destroy();
     live.current = null;
+  }
+  function closeCheckout() {
+    teardown();
     setOpen(false);
+    setReady(false);
+    setPaying(false);
     setBusy(false);
   }
-  useEffect(() => () => live.current?.destroy(), []);
+  useEffect(() => () => teardown(), []);
 
-  async function confirm(id: string) {
+  async function confirmCredit(id: string) {
     for (let i = 0; i < 6; i++) {
       const d = await fetch("/api/buy/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: id }) })
         .then((r) => r.json())
@@ -37,6 +48,23 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
       await new Promise((r) => setTimeout(r, 1500));
     }
     return false;
+  }
+
+  async function payNow() {
+    const l = live.current;
+    if (!l || paying) return;
+    setPaying(true);
+    setErr(null);
+    const res = await l.actions.confirm({ redirect: "if_required" });
+    if (res.type === "error") {
+      setErr(res.error.message);
+      setPaying(false);
+      return;
+    }
+    const ok = await confirmCredit(l.id);
+    closeCheckout();
+    setDone(ok ? `🥕 ${card.carrots.toLocaleString()} carrots added. Thanks!` : "Payment received. Your carrots will show up in a moment.");
+    refresh();
   }
 
   async function buyCard() {
@@ -49,19 +77,22 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
       try {
         const stripe = await loadStripe(pay.publishableKey);
         if (!stripe) throw new Error("Couldn't load Stripe.");
-        live.current?.destroy();
+        teardown();
         setOpen(true);
-        const checkout = await stripe.createEmbeddedCheckoutPage({
+        const sdk = stripe.initCheckoutElementsSdk({
           clientSecret: d.clientSecret,
-          onComplete: async () => {
-            const ok = await confirm(d.id);
-            closeCheckout();
-            setDone(ok ? `🥕 ${card.carrots.toLocaleString()} carrots added. Thanks!` : "Payment received. Your carrots will show up in a moment.");
-            refresh();
-          },
+          elementsOptions: { appearance: { theme: "stripe", variables: { borderRadius: "10px", colorPrimary: "#e85d5d" } } },
         });
-        live.current = checkout;
-        if (holder.current) checkout.mount(holder.current);
+        const loaded = await sdk.loadActions();
+        if (loaded.type === "error") throw new Error(loaded.error.message);
+        live.current = { sdk, actions: loaded.actions, id: d.id };
+        await new Promise((r) => requestAnimationFrame(r)); // let the form's boxes render first
+        if (contactBox.current) sdk.createContactDetailsElement().mount(contactBox.current);
+        if (payBox.current) {
+          const el = sdk.createPaymentElement();
+          el.on("ready", () => setReady(true));
+          el.mount(payBox.current);
+        }
       } catch (e) {
         closeCheckout();
         setErr((e as Error).message || "Couldn't open checkout.");
@@ -93,9 +124,17 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
         <div className="embedded-checkout">
           <div className="embedded-head">
             <b>Pay for {card.label}</b>
-            <button onClick={closeCheckout}>Cancel</button>
+            <span>{"$" + (card.cents / 100).toFixed(2)}</span>
           </div>
-          <div ref={holder} />
+          <div className="embedded-body">
+            <div ref={contactBox} />
+            <div ref={payBox} />
+            {!ready && <div className="muted small">Loading the payment form…</div>}
+            <div className="embedded-actions">
+              <button className="primary" disabled={!ready || paying} onClick={payNow}>{paying ? "Paying…" : "Pay " + "$" + (card.cents / 100).toFixed(2)}</button>
+              <button onClick={closeCheckout} disabled={paying}>Cancel</button>
+            </div>
+          </div>
         </div>
       )}
       {done && <div className="small">{done}</div>}
