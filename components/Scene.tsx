@@ -234,7 +234,7 @@ function Podium({ race }: { race: RaceData }) {
           return (
             <div key={p} className={`step s${p + 1}`}>
               <HorseArt silk={rn.silk} trim={rn.trim} coat={rn.coat} name={rn.name} size={p === 0 ? 110 : 88} you={rn.you} />
-              <div className="block"><b>{ordinal(p + 1)}</b><span>{rn.name}</span><small>{rn.pacer ? "house pacer" : rn.owner} · {fmtTime(race.times[lane])}</small></div>
+              <div className="block"><b>{ordinal(p + 1)}</b><span>{rn.name}</span><small>{rn.pacer ? "AI horse" : rn.owner} · {fmtTime(race.times[lane])}</small></div>
             </div>
           );
         })}
@@ -255,7 +255,7 @@ function LiveBoard({ race, view }: { race: RaceData; view: View }) {
             <li key={s.lane} className={rn.you ? "you" : ""}>
               <span className="pos">{i + 1}</span>
               <span className="silk" style={{ background: `linear-gradient(135deg, ${rn.silk} 0 55%, ${rn.trim} 55% 100%)` }} />
-              <span className="hname" title={`${rn.owner} · ${rn.style} · ${rn.trait} · ${rn.plan.join("/")}`}>{rn.name}{rn.pacer && <small> (pacer)</small>}</span>
+              <span className="hname" title={`${rn.owner} · ${rn.style} · ${rn.trait} · ${rn.plan.join("/")}`}>{rn.name}</span>
               {s.done ? <span className="time">{fmtTime(s.time)}</span> : (
                 <span className="energy" title="Energy left"><span style={{ width: `${view.energy[s.lane]}%` }} className={view.energy[s.lane] < 15 ? "low" : ""} /></span>
               )}
@@ -276,7 +276,7 @@ function LiveBoard({ race, view }: { race: RaceData; view: View }) {
                 {race.order.map((lane) => {
                   const rn = race.runners[lane];
                   return (
-                    <tr key={lane}><td>{rn.name}</td><td>{rn.pacer ? "House" : rn.owner}</td>
+                    <tr key={lane}><td>{rn.name}</td><td>{rn.pacer ? "AI" : rn.owner}</td>
                       <td>{rn.stats.grit}</td><td>{rn.stats.whimsy}</td><td>{rn.stats.spirit}</td>
                       <td>{rn.trait}</td><td>{rn.style}</td><td>{rn.plan.join(" / ")}</td></tr>
                   );
@@ -298,7 +298,7 @@ function LastResult({ state }: { state: GameState }) {
       <span className="lr-label">Last race · {last.card.name}{last.exhibition ? " (exhibition)" : ""}</span>
       {last.order.slice(0, 3).map((o, i) => (
         <span key={i} className={`lr-item ${o.you ? "you" : ""}`}>
-          {["🥇", "🥈", "🥉"][i]} <b>{o.name}</b> <small>{o.pacer ? "pacer" : o.owner}</small>
+          {["🥇", "🥈", "🥉"][i]} <b>{o.name}</b> <small>{o.pacer ? "AI" : o.owner}</small>
         </span>
       ))}
     </div>

@@ -2,7 +2,7 @@
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
 import { ENTRY_FEE, MAX_FIELD, MIN_FOR_PRIZES, PRIZES } from "./data";
-import { Build, RaceResult, Runner, pacers, simulate, validateBuild } from "./engine";
+import { Build, RaceResult, Runner, aiHorses, simulate, validateBuild } from "./engine";
 import { ENTRY_LOCK, finishTime, getCard, nowSec, postTime, schedule } from "./schedule";
 import { Entry, Player, store } from "./store";
 
@@ -58,8 +58,10 @@ export async function getResult(raceId: number): Promise<FullResult | null> {
   let out: FullResult | null = null;
   if (entries.length) {
     const exhibition = entries.length < MIN_FOR_PRIZES;
-    const field: (Runner & { uid?: string })[] = exhibition ? [...entries, ...pacers(3)] : entries;
-    out = { field, res: simulate(getCard(raceId), field, { record: true }), exhibition };
+    const card = getCard(raceId);
+    // Too few players for prizes: AI horses fill the gate to three, and everyone is refunded.
+    const field: (Runner & { uid?: string })[] = exhibition ? [...entries, ...aiHorses(MIN_FOR_PRIZES - entries.length, card)] : entries;
+    out = { field, res: simulate(card, field, { record: true }), exhibition };
   }
   results.set(raceId, out);
   for (const k of results.keys()) if (k < raceId - 50) results.delete(k);
@@ -156,7 +158,7 @@ export async function announce() {
     const card = getCard(sch.live);
     const text = !r
       ? `No horses entered ${card.name}, so the track is quiet this time.`
-      : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with house pacers, fees refunded)" : ""}.`;
+      : `🔔 They're off in ${card.name}: ${r.field.length} runners over ${card.distance}m${r.exhibition ? " (exhibition run with AI horses, fees refunded)" : ""}.`;
     await s.addChat({ nickname: "Track Announcer", kind: "system", at: postTime(sch.live), text });
   }
   const done = sch.lastFinished;

@@ -239,7 +239,7 @@ function HowToPlay({ state }: { state: GameState }) {
         <li>To enter, you pony up {r.entryFee} carrots and build a horse for that race: name it, spread {r.statPoints} points across Grit, Whimsy and Spirit, pick one of the race&apos;s three trait cards, choose a running style and a pace plan.</li>
         <li>Every race card is different: distance, ground, weather and a twist. That is the roguelike part. A build that wins a short firm sprint can run out of gas in a long heavy race.</li>
         <li>No dice are rolled during a race. The same field on the same card always finishes the same way, so the builds and plans decide it. Ties go to whoever entered first.</li>
-        <li>You race other players, never the house. Prizes are fixed before entries open: {r.prizes.join(", ")} carrots for 1st to 3rd. With fewer than {r.minForPrizes} entrants it runs as an exhibition with house pacers and everyone is refunded.</li>
+        <li>You race other players, never the house. Prizes are fixed before entries open: {r.prizes.join(", ")} carrots for 1st to 3rd. With fewer than {r.minForPrizes} entrants it runs as an exhibition: AI horses with random stats fill the gate, they never win prizes, and everyone is refunded.</li>
         <li>Use the practice gallop to test your build on the race&apos;s conditions before you enter.</li>
       </ul>
     </details>

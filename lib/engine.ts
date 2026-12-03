@@ -89,15 +89,35 @@ export function validateBuild(b: Build, card: Card): string | null {
   return null;
 }
 
-// ---------- house pacers (exhibition races only, never eligible for prizes) ----------
+// ---------- AI horses (exhibition races only, never eligible for prizes) ----------
 
-export function pacers(count: number): Runner[] {
-  const base: Omit<Runner, "enteredAt">[] = [
-    { name: "Pacer Grey", silk: "#8d99ae", trim: "#2b2d42", stats: { grit: 50, whimsy: 45, spirit: 55 }, trait: "steady", style: "Stalker", plan: [2, 2, 2], owner: "House", pacer: true },
-    { name: "Pacer Bay", silk: "#7f5539", trim: "#ede0d4", stats: { grit: 40, whimsy: 55, spirit: 55 }, trait: "rocket", style: "Front-runner", plan: [3, 2, 1], owner: "House", pacer: true },
-    { name: "Pacer Chestnut", silk: "#bc6c25", trim: "#fefae0", stats: { grit: 50, whimsy: 40, spirit: 60 }, trait: "latekick", style: "Closer", plan: [1, 2, 3], owner: "House", pacer: true },
-  ];
-  return base.slice(0, count).map((p, i) => ({ ...p, enteredAt: Number.MAX_SAFE_INTEGER - 10 + i }));
+const AI_NAMES = ["Clockwork Clover", "Byte Bramble", "Robo Rascal", "Silicon Sorrel", "Tin Thistle", "Circuit Cinder", "Pixel Pippin", "Gizmo Gallop", "Static Sparrow", "Data Dapple"];
+const AI_SILKS: [string, string][] = [["#8d99ae", "#2b2d42"], ["#7f5539", "#ede0d4"], ["#bc6c25", "#fefae0"], ["#577590", "#f9c74f"], ["#6d597a", "#e9c46a"], ["#3a5a40", "#dad7cd"]];
+
+/** AI horses with random builds, seeded by the race so every server draws the same ones. */
+export function aiHorses(count: number, card: Card): Runner[] {
+  const r = makeRng(`ai:${card.raceId}:${card.name}`);
+  const names = shuffle(r, AI_NAMES);
+  const silks = shuffle(r, AI_SILKS);
+  const out: Runner[] = [];
+  for (let i = 0; i < count; i++) {
+    const stats: Stats = { grit: STAT_BASE, whimsy: STAT_BASE, spirit: STAT_BASE };
+    for (let left = STAT_POINTS; left > 0; ) {
+      const k = pick(r, STAT_KEYS);
+      if (stats[k] >= STAT_MAX) continue;
+      const add = Math.min(left, STAT_MAX - stats[k], 1 + Math.floor(r() * 10));
+      stats[k] += add;
+      left -= add;
+    }
+    const effort = () => (1 + Math.floor(r() * 3)) as Effort;
+    out.push({
+      name: `${names[i % names.length]} (AI)`, silk: silks[i % silks.length][0], trim: silks[i % silks.length][1],
+      coat: Math.floor(r() * COAT_COUNT), stats, trait: pick(r, card.draft),
+      style: pick(r, ["Front-runner", "Stalker", "Closer"] as Style[]), plan: [effort(), effort(), effort()],
+      owner: "AI", pacer: true, enteredAt: Number.MAX_SAFE_INTEGER - 10 + i,
+    });
+  }
+  return out;
 }
 
 // ---------- simulation ----------
