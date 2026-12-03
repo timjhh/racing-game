@@ -1,5 +1,6 @@
 "use client";
 import { GameState } from "./types";
+import GoogleButton from "./GoogleButton";
 
 // Shown when a player runs out of carrots, or a guest tries to change their name.
 export default function SignupDialog({ state, reason, onClose }: { state: GameState; reason: "carrots" | "name"; onClose: () => void }) {
@@ -20,7 +21,7 @@ export default function SignupDialog({ state, reason, onClose }: { state: GameSt
         <h3>{title}</h3>
         <p>{text}</p>
         <div className="row center">
-          {canSignIn && <a className="button primary" href="/api/auth/google">Sign in with Google</a>}
+          {canSignIn && <GoogleButton />}
           {reason === "carrots" && <a className={canSignIn ? "button" : "button primary"} href="#carrots" onClick={onClose}>Buy carrots</a>}
           <button className="ghost" onClick={onClose}>Not now</button>
         </div>

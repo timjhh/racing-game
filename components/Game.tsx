@@ -6,6 +6,7 @@ import Loader from "./Loader";
 import { CarrotShop, Progress, TackShop } from "./Shop";
 import Agents from "./Agents";
 import SignupDialog from "./SignupDialog";
+import GoogleButton from "./GoogleButton";
 import { ChatMessage, GameState, fmtClock, ordinal } from "./types";
 
 export default function Game() {
@@ -157,7 +158,7 @@ function Header({ state, offset, refresh, sound, setSound }: { state: GameState;
         {state.player.google ? (
           <button className="link" onClick={signOut} title={state.player.google.email ?? undefined}>Sign out</button>
         ) : state.payments.google ? (
-          <a className="button" href="/api/auth/google">Sign in with Google</a>
+          <GoogleButton />
         ) : null}
       </div>
       {askSignup && <SignupDialog state={state} reason="name" onClose={() => setAskSignup(false)} />}
