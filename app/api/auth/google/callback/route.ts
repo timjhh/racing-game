@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
-import { currentUid, loadPlayer, setUid } from "@/lib/game";
+import { SIGNUP_BONUS, currentUid, loadPlayer, setUid } from "@/lib/game";
 import { exchange, verifyIdToken } from "@/lib/google";
 import { store } from "@/lib/store";
 
@@ -80,6 +80,12 @@ async function link(g: { sub: string; email?: string; name?: string }) {
     if (owner !== cookieUid) await setUid(owner);
     const p = await loadPlayer(owner);
     p.google = { sub: g.sub, email: g.email, name: g.name };
+    if (!p.signupBonus) {
+      // One-time thank-you for signing up.
+      p.signupBonus = true;
+      p.balance += SIGNUP_BONUS;
+      await s.addChat({ nickname: "Paddock", kind: "system", at: Math.floor(Date.now() / 1000), text: `🥕 ${p.nickname} signed up and got ${SIGNUP_BONUS} carrots.` });
+    }
     await s.savePlayer(p);
   }
 }

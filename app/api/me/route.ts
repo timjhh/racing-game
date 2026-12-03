@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const uid = await currentUid();
   const p = await loadPlayer(uid);
+  if (!p.google) return NextResponse.json({ ok: false, error: "Sign in with Google to choose your own name." }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as { nickname?: string };
   const nick = String(body.nickname ?? "").trim();
   if (!/^[A-Za-z0-9 _.-]{2,20}$/.test(nick)) return NextResponse.json({ ok: false, error: "Use 2 to 20 letters, numbers, spaces, dots, dashes or underscores." }, { status: 400 });

@@ -5,6 +5,7 @@ import { SILKS } from "@/lib/data";
 import { BuildIn, GameState, Stats, fmtClock, fmtTime } from "./types";
 import { Silk } from "./Silk";
 import HorseArt, { COATS } from "./HorseArt";
+import SignupDialog from "./SignupDialog";
 
 const EFFORT_NAMES = { 1: "Ease", 2: "Steady", 3: "Push" } as const;
 
@@ -32,6 +33,8 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
   const [editing, setEditing] = useState(!entered);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [askSignup, setAskSignup] = useState(false);
+  const broke = !entered && state.player.balance < rules.entryFee;
   const [now, setNow] = useState(Date.now() / 1000 + offset);
 
   useEffect(() => {
@@ -231,15 +234,20 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
           </div>
 
           <div className="row">
-            <button className="primary" disabled={busy || left < 0 || build.name.trim().length < 2} onClick={submit}>
-              {entered ? "Update my entry" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
-            </button>
+            {broke ? (
+              <button className="primary" onClick={() => setAskSignup(true)}>🥕 Out of carrots: get more</button>
+            ) : (
+              <button className="primary" disabled={busy || left < 0 || build.name.trim().length < 2} onClick={submit}>
+                {entered ? "Update my entry" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
+              </button>
+            )}
             {entered && <button className="ghost" onClick={() => setEditing(false)}>Cancel</button>}
             <span className="muted small">{lobby.closesAt === null ? "Your entry starts the clock" : `Entries lock in ${fmtClock(closesIn)}`}</span>
           </div>
         </div>
       )}
       {msg && <div className="notice">{msg}</div>}
+      {askSignup && <SignupDialog state={state} reason="carrots" onClose={() => setAskSignup(false)} />}
     </div>
   );
 }

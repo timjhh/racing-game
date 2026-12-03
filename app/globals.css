@@ -392,3 +392,11 @@ button.linkish { background: none; border: none; box-shadow: none; text-decorati
 @keyframes snowfall { from { transform: translate(0, 0); } to { transform: translate(-40px, 50%); } }
 .sky.w-snow ~ .hills { filter: saturate(0.25) brightness(1.25); }
 .sky.w-snow ~ .crowd, .sky.w-snow ~ .bunting { filter: saturate(0.8) brightness(1.05); }
+
+/* Sign-up dialog */
+.dialog-back { position: fixed; inset: 0; background: rgba(40, 28, 18, 0.45); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.dialog { background: #fffaf0; border: 3px solid #3b2a1a; border-radius: 18px; max-width: 380px; width: 100%; padding: 20px 22px; text-align: center; box-shadow: 0 10px 0 rgba(59, 42, 26, 0.25); }
+.dialog h3 { margin: 4px 0 8px; }
+.dialog p { margin: 0 0 16px; }
+.dialog-emoji { font-size: 40px; line-height: 1; }
+.row.center { justify-content: center; flex-wrap: wrap; }

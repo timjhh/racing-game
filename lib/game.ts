@@ -7,8 +7,10 @@ import { Build, RaceResult, Runner, aiHorses, simulate, validateBuild } from "./
 import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, nowSec, postTime, schedule, startClock, stopClock } from "./schedule";
 import { Entry, Player, store } from "./store";
 
-// New players start with 1,000 free carrots (ten races at 100 each); after that they buy more.
-export const START_BALANCE = 1000;
+// Guests start with 100 carrots, enough for one race. Signing in with Google adds 1,000 more, once;
+// after that, players buy more.
+export const START_BALANCE = 100;
+export const SIGNUP_BONUS = 1000;
 const ECONOMY_VERSION = 3;
 
 const UID_COOKIE = "rg_uid";
@@ -51,7 +53,7 @@ export async function loadPlayer(uid: string): Promise<Player> {
   if ((p.v ?? 1) < ECONOMY_VERSION) {
     // Play carrots from the free-play days don't carry over into bought carrots. Records stay.
     if ((p.v ?? 1) < 2) p.balance = 0;
-    // The free first race became 1,000 starting carrots: everyone gets them once, on top of what they bought.
+    // The free first race became starting carrots: everyone gets them once, on top of what they bought.
     p.balance += START_BALANCE;
     delete p.freeRaceUsed;
     p.v = ECONOMY_VERSION;

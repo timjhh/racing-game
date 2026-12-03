@@ -20,7 +20,7 @@ const mcpTransport = Transport.mcp();
 
 const INSTRUCTIONS = `Paddock Rush is a horse racing game where players build a horse and race other players' builds. A race's clock starts when its first horse enters, and the gates open ${Math.round(LOBBY_TIME / 60)} minutes later. Winners get trophies, xp and badges; carrots are never won and never cash out.
 To act for a player, call link_player with the 6-character code they get from "Connect your agent" in the game. Keep the token it returns private and pass it as the token argument (or an Authorization: Bearer header).
-buy_carrots costs 1 cent per 100 carrots, paid over MPP in stablecoin on Tempo; your MCP client needs an MPP wallet to pay it. A race entry costs ${ENTRY_FEE} carrots; new players start with 1,000 free carrots.`;
+buy_carrots costs 1 cent per 100 carrots, paid over MPP in stablecoin on Tempo; your MCP client needs an MPP wallet to pay it. A race entry costs ${ENTRY_FEE} carrots; guests start with 100 carrots, and signing in with Google on the site adds 1,000 more.`;
 
 const tokenProp = { token: { type: "string", description: "The agent token from link_player. Can also be sent as an Authorization: Bearer header." } };
 

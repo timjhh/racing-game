@@ -36,6 +36,7 @@ export type Player = {
   badges?: { id: string; at: number }[];
   payId?: string; // public id other people or agents can pay carrots to
   google?: { sub: string; email?: string; name?: string };
+  signupBonus?: boolean; // got the one-time carrots for signing in with Google
   purchases?: { key: string; carrots: number; via: string; at: number }[];
   linkCode?: { code: string; expires: number }; // the one agent link code that's open right now
   agents?: { id: string; name: string; at: number; hash: string }[]; // AI agents linked to this player
