@@ -133,6 +133,7 @@ export const COSMETICS: Record<string, { slot: CosmeticSlot; name: string; price
   "hat-flower": { slot: "hat", name: "Daisy crown", price: 300, emoji: "🌼" },
   "hat-top": { slot: "hat", name: "Top hat", price: 800, emoji: "🎩" },
   "hat-crown": { slot: "hat", name: "Golden crown", price: 2500, emoji: "👑" },
+  "hat-unicorn": { slot: "hat", name: "Unicorn horn", price: 1200, emoji: "🦄" },
   "mane-rainbow": { slot: "mane", name: "Rainbow mane", price: 1500, emoji: "🌈" },
   "mane-gold": { slot: "mane", name: "Golden mane", price: 1000, emoji: "✨" },
   "mane-mint": { slot: "mane", name: "Mint mane", price: 400, emoji: "🍃" },

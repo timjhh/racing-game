@@ -185,6 +185,13 @@ function HorseArt({
           {look?.hat === "hat-crown" && (
             <g><path d="M68.5 13.2 L 69 5 L 71.8 9 L 74 3.5 L 76.2 9 L 79 5 L 79.5 13.2 Z" fill="#f5c542" stroke="#a8740a" strokeWidth="0.8" /><circle cx="74" cy="11" r="1" fill="#e63946" /><circle cx="70.8" cy="11.4" r="0.7" fill="#2a9d8f" /><circle cx="77.2" cy="11.4" r="0.7" fill="#2a9d8f" /></g>
           )}
+          {look?.hat === "hat-unicorn" && (
+            <g>
+              <path d="M70.5 13 L 74 -1 L 77.5 13 Z" fill="#fdf6ff" stroke="#b48ad8" strokeWidth="0.8" strokeLinejoin="round" />
+              <path d="M71.3 10 L 76.6 8.4 M72.1 6.6 L 75.8 5.2 M72.9 3.4 L 75 2.6" stroke="#f7a8d8" strokeWidth="1" strokeLinecap="round" />
+              <path d="M68.5 13.4 Q 74 11 79.5 13.4" stroke="#b48ad8" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+            </g>
+          )}
           {look?.hat === "hat-flower" && (
             <g>
               {[69, 74, 79].map((x) => (
