@@ -150,7 +150,7 @@ function Header({ state, offset, refresh, sound, setSound }: { state: GameState;
             <button onClick={saveNick}>Save</button>
           </span>
         ) : (
-          <button className="link" onClick={() => (state.player.google ? setEditing(true) : setAskSignup(true))} title={state.player.google ? "Change your name" : "Sign in with Google to choose your name"}>{state.player.nickname} ✎</button>
+          <button className="link" onClick={() => (state.player.google ? setEditing(true) : setAskSignup(true))} title={state.player.google ? "Change your name" : "Sign in with Google to choose your name"}>{state.player.nickname} {state.player.google ? "✎" : "🔒"}</button>
         )}
         <span className="chips">🥕 {state.player.balance.toLocaleString()}</span>
         <button className="sound" onClick={() => setSound(!sound)} title="Track sounds">{sound ? "🔊" : "🔇"}</button>
