@@ -32,6 +32,7 @@ export type GameState = {
   lobby: {
     raceId: number; postTime: number | null; closesAt: number | null; open: boolean; card: CardView; myDraft: TraitCard[];
     entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; you: boolean; bot?: boolean }[];
+    host: { owner: string; name: string; you: boolean } | null;
     myEntry: (BuildIn & { look?: Look; carried?: string[] }) | null;
   } | null;
   nextPost: number | null;

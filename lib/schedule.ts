@@ -91,6 +91,47 @@ export async function startClock(raceId: number): Promise<boolean> {
   g.__sched = undefined;
   return started;
 }
+// The host: the player who has been in the lobby longest and still has the game open. They can start the
+// race early instead of waiting out the countdown. When they close the game, the next player in line takes over.
+export const HOST_START = ENTRY_LOCK + 5; // when the host starts, the gates open this many seconds later
+const SEEN_FOR = 30; // a player counts as still here this long after their game last checked in
+const SEEN_EVERY = 8; // how often an open game refreshes that
+
+/** When each entered player's game last checked in, for one race. */
+export async function lobbySeen(raceId: number): Promise<Record<string, number>> {
+  const v = await store().getLink(`seen:${raceId}`);
+  try {
+    return v ? (JSON.parse(v) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+/** Note that a player still has the game open. Writes at most every few seconds per player. */
+export async function markSeen(raceId: number, uid: string, seen: Record<string, number>) {
+  const now = nowSec();
+  if (seen[uid] && now - seen[uid] < SEEN_EVERY) return;
+  const fresh = await lobbySeen(raceId);
+  fresh[uid] = Math.floor(now);
+  for (const [k, t] of Object.entries(fresh)) if (now - t > SEEN_FOR * 4) delete fresh[k];
+  await store().setLink(`seen:${raceId}`, JSON.stringify(fresh));
+  seen[uid] = fresh[uid];
+}
+/** The host: the earliest entrant whose game is still open, or null when nobody's is. */
+export function hostOf<E extends { uid: string; enteredAt: number }>(entries: E[], seen: Record<string, number>): E | null {
+  const now = nowSec();
+  return [...entries].sort((a, b) => a.enteredAt - b.enteredAt).find((e) => seen[e.uid] !== undefined && now - seen[e.uid] < SEEN_FOR) ?? null;
+}
+/** The host starts the race: the gates open in HOST_START seconds. Returns the new post time, or null if
+ *  the gates were already due sooner than that. */
+export async function startNow(raceId: number): Promise<number | null> {
+  const at = Math.ceil(nowSec() + HOST_START);
+  const post = await postTime(raceId);
+  if (post !== null && post <= at) return null;
+  await store().setLink(`post:${raceId}`, String(at));
+  g.__sched = undefined;
+  return at;
+}
+
 /** The last horse left before the gates: stop the countdown. */
 export async function stopClock(raceId: number) {
   await store().deleteLink(`post:${raceId}`);

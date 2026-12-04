@@ -273,6 +273,7 @@ function HowToPlay({ state }: { state: GameState }) {
       <summary>📜 How it works</summary>
       <ul>
         <li>The clock for a race starts when the first horse enters, and the gates open {Math.round(state.config.lobbyTime / 60)} minutes later. While the gate is empty, nothing counts down. Entries lock {state.config.entryLock} seconds before the gates open, and the next lobby opens when the race finishes.</li>
+          <li>The first player in the lobby is the host and can start the race early. If the host closes the game, the player who entered next takes over.</li>
         <li>Guests start with 100 carrots, enough for one race at {r.entryFee}. Sign in with Google for 1,000 more and to choose your own name, and buy more carrots when you run low. For each race you build a horse: name it, spread {r.statPoints} points across Grit, Whimsy and Spirit, pick one of your three trait cards, choose a running style and a pace plan.</li>
         <li>Every player is dealt their own three trait cards for each race: two traits and one prop. Props are gear your horse carries in the race, like skis that glide over snow or a kite that catches the wind. Props that suit the day&apos;s weather turn up more often.</li>
         <li>Finish in the top three and your horse goes on a streak: it keeps every card it raced with and adds the one you pick next time, up to five cards. Finish fourth or worse and the streak ends. Withdrawing doesn&apos;t touch a streak.</li>

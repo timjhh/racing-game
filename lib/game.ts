@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "crypto";
 import { BADGES, COSMETICS, CosmeticSlot, ENTRY_FEE, FIELD_SIZE, MAX_FIELD, XP, cleanLook } from "./data";
 import { Build, MAX_CARDS, RaceResult, Runner, aiHorses, cardsOf, simulate, validateBuild } from "./engine";
-import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, nowSec, postTime, schedule, startClock, stopClock } from "./schedule";
+import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, lobbySeen, markSeen, nowSec, postTime, schedule, startClock, stopClock } from "./schedule";
 import { Entry, Player, store } from "./store";
 
 // Guests start with 100 carrots, enough for one race. Signing in with Google adds 1,000 more, once;
@@ -243,6 +243,7 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   const look = cleanLook(p.look, p.owned ?? []);
   const entry: Entry = { ...clean, uid: p.uid, owner: p.nickname, enteredAt: existing?.enteredAt ?? nowSec(), fee, ...(Object.keys(look).length ? { look } : {}) };
   await s.putEntry(raceId, entry);
+  await markSeen(raceId, p.uid, await lobbySeen(raceId));
   if (!existing) {
     p.balance -= fee;
     p.history = [{ raceId, horse: clean.name, status: "entered" as const, fee }, ...p.history].slice(0, 30);

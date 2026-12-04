@@ -102,6 +102,15 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     refresh();
   }
 
+  async function startRace() {
+    setBusy(true);
+    const r = await fetch("/api/lobby/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ raceId: lobby.raceId }) });
+    const d = await r.json().catch(() => ({ ok: false, error: "Couldn't start the race." }));
+    setBusy(false);
+    setMsg(d.ok ? "You started the race. Gates open shortly." : d.error);
+    refresh();
+  }
+
   const closesIn = (lobby.closesAt ?? now) - now;
   const c = lobby.card;
   const realCount = lobby.entrants.filter((e) => !e.bot).length;
@@ -136,6 +145,18 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
               <li key={i} className={`${e.you ? "you" : ""} ${e.bot ? "bot" : ""}`}><Silk silk={e.silk} trim={e.trim} /> <b>{e.name}</b> <span className="muted">{e.bot ? "steps aside when a player enters" : e.owner}</span></li>
             ))}
           </ul>
+        )}
+        {lobby.host && lobby.open && (
+          <div className="host">
+            {lobby.host.you ? (
+              <>
+                <p>👑 You&apos;re the host. Start whenever everyone&apos;s ready, or the clock starts it for you.</p>
+                <button className="primary" disabled={busy} onClick={startRace}>Start the race</button>
+              </>
+            ) : (
+              <p className="muted small">👑 {lobby.host.owner} is the host and can start the race early. If they leave, the next player in line takes over.</p>
+            )}
+          </div>
         )}
         <p className="muted small">Builds stay secret until the gates open.</p>
       </div>
