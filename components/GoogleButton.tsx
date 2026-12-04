@@ -1,5 +1,4 @@
-// "Sign in with Google" button in Google's light theme: white fill, grey outline, the standard
-// four-colour G at 20px, and Google's own wording.
+// "Sign in with Google" button: the game's own button style, with Google's four-colour G and wording.
 export default function GoogleButton({ className }: { className?: string }) {
   return (
     <a className={`gsi-button ${className ?? ""}`} href="/api/auth/google">
