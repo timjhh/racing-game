@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUid, loadPlayer } from "@/lib/game";
 import { HOST_START, getCard, hostOf, lobbySeen, markSeen, schedule, startNow } from "@/lib/schedule";
 import { store } from "@/lib/store";
+import { MAX_FIELD } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   // Pressing the button means you're here.
   const seen = await lobbySeen(raceId);
   await markSeen(raceId, uid, seen);
-  const host = hostOf(entries, seen);
+  const host = hostOf(entries.sort((a, b) => a.enteredAt - b.enteredAt).slice(0, MAX_FIELD), seen);
   if (host?.uid !== uid) return NextResponse.json({ ok: false, error: host ? `${host.owner} is the host, so they start the race.` : "There's no host right now." }, { status: 403 });
   const at = await startNow(raceId);
   if (at === null) return NextResponse.json({ ok: true, already: true });

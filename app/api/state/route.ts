@@ -7,7 +7,7 @@ import { agentList } from "@/lib/agents";
 import { ENTRY_LOCK, LOBBY_TIME, RACE_WINDOW, getCard, getDraft, hostOf, lobbySeen, markSeen, schedule } from "@/lib/schedule";
 import { store, usingSharedStore } from "@/lib/store";
 import { cardView, draftView, rules } from "@/lib/views";
-import { levelFor, normStats, xpForLevel } from "@/lib/data";
+import { MAX_FIELD, levelFor, normStats, xpForLevel } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,10 @@ export async function GET() {
     // Who still has the game open decides the host. Only entered players count.
     const seen = entries.length ? await lobbySeen(sch.lobby) : {};
     if (mine && sch.entriesOpen) await markSeen(sch.lobby, uid, seen);
-    const host = hostOf(entries, seen);
+    // Only horses in the race itself can host; anyone past MAX_FIELD is waiting in line for the next race.
+    const racing = entries.slice(0, MAX_FIELD);
+    const host = hostOf(racing, seen);
+    const myLine = mine ? Math.max(0, entries.indexOf(mine) - MAX_FIELD + 1) : 0;
     lobby = {
       raceId: sch.lobby,
       // null while nobody has entered: the clock only starts with the first horse.
@@ -37,12 +40,12 @@ export async function GET() {
       card: cardView(getCard(sch.lobby)),
       myDraft: draftView(getDraft(sch.lobby, uid, player.streak?.cards)),
       entrants: [
-        ...entries.map((e) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, look: e.look ?? {}, you: e.uid === uid, bot: false })),
+        ...entries.map((e, i) => ({ name: e.name, owner: e.owner, silk: e.silk, trim: e.trim, coat: e.coat, look: e.look ?? {}, you: e.uid === uid, bot: false, line: Math.max(0, i - MAX_FIELD + 1) })),
         // Bots waiting to fill the gate: one leaves for each player who enters.
-        ...botsFor(sch.lobby, entries.length).map((b) => ({ name: b.name, owner: "Bot", silk: b.silk, trim: b.trim, coat: b.coat, look: {}, you: false, bot: true })),
+        ...botsFor(sch.lobby, racing.length).map((b) => ({ name: b.name, owner: "Bot", silk: b.silk, trim: b.trim, coat: b.coat, look: {}, you: false, bot: true })),
       ],
       host: host ? { owner: host.owner, name: host.name, you: host.uid === uid } : null,
-      myEntry: mine ? { name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, look: mine.look ?? {}, stats: normStats(mine.stats), trait: mine.trait, carried: mine.carried ?? [], style: mine.style, plan: mine.plan } : null,
+      myEntry: mine ? { line: myLine, name: mine.name, silk: mine.silk, trim: mine.trim, coat: mine.coat, look: mine.look ?? {}, stats: normStats(mine.stats), trait: mine.trait, carried: mine.carried ?? [], style: mine.style, plan: mine.plan } : null,
     };
   }
 

@@ -124,7 +124,11 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
 
   const closesIn = (lobby.closesAt ?? now) - now;
   const c = lobby.card;
-  const realCount = lobby.entrants.filter((e) => !e.bot).length;
+  const realCount = lobby.entrants.filter((e) => !e.bot && !e.line).length;
+  const inLine = lobby.entrants.filter((e) => e.line).length;
+  // A full race still takes entries: they wait in line and run in the next race.
+  const full = !entered && realCount >= rules.maxField;
+  const myLine = lobby.myEntry?.line ?? 0;
   const botCount = lobby.entrants.length - realCount;
   const named = build.name.trim().length >= 2;
   const canEnter = left >= 0 && named;
@@ -152,11 +156,11 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
       </div>
 
       <div className="lobby">
-        <div className="eyebrow">Lobby · {realCount} {realCount === 1 ? "player" : "players"}{botCount ? ` + ${botCount} bot${botCount === 1 ? "" : "s"}` : ""} · up to {rules.maxField}</div>
+        <div className="eyebrow">Lobby · {realCount} {realCount === 1 ? "player" : "players"}{botCount ? ` + ${botCount} bot${botCount === 1 ? "" : "s"}` : ""} · up to {rules.maxField}{inLine ? ` · ${inLine} in line for the next race` : ""}</div>
         {realCount === 0 ? <p className="muted">Nobody here yet. Pony up and be first.</p> : (
           <ul className="entrants">
             {lobby.entrants.map((e, i) => (
-              <li key={i} className={`${e.you ? "you" : ""} ${e.bot ? "bot" : ""}`}><Silk silk={e.silk} trim={e.trim} /> <b>{e.name}</b> <span className="muted">{e.bot ? "steps aside when a player enters" : e.owner}</span></li>
+              <li key={i} className={`${e.you ? "you" : ""} ${e.bot ? "bot" : ""}`}><Silk silk={e.silk} trim={e.trim} /> <b>{e.name}</b> <span className="muted">{e.bot ? "steps aside when a player enters" : e.line ? `${e.owner} · #${e.line} in line for the next race` : e.owner}</span></li>
             ))}
           </ul>
         )}
@@ -181,7 +185,11 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
         <>
         {entered ? (
           <div className="entered">
-            <p>✅ <b>{lobby.myEntry!.name}</b> is in the lobby. {lobby.closesAt === null ? "The clock is starting." : `Entries lock in ${fmtClock(closesIn)}.`}</p>
+            {myLine ? (
+              <p>🎟️ <b>{lobby.myEntry!.name}</b> is #{myLine} in line. This race is full, so it runs in the next one, and your entry carries over.</p>
+            ) : (
+              <p>✅ <b>{lobby.myEntry!.name}</b> is in the lobby. {lobby.closesAt === null ? "The clock is starting." : `Entries lock in ${fmtClock(closesIn)}.`}</p>
+            )}
             <div className="row">
               <button onClick={openBox}>Change build</button>
               <button className="ghost" disabled={busy} onClick={withdraw}>Withdraw and refund</button>
@@ -193,8 +201,8 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
               <button className="primary" onClick={() => setAskSignup(true)}>🥕 Out of carrots: get more</button>
             ) : canEnter ? (
               <>
-                <button className="primary" disabled={busy} onClick={submit}>🥕 Enter {build.name.trim()} for {rules.entryFee} carrots</button>
-                <span className="muted small">Same build as last time. Change it in the Pony up box below.</span>
+                <button className="primary" disabled={busy} onClick={submit}>🥕 {full ? "Get in line with" : "Enter"} {build.name.trim()} for {rules.entryFee} carrots</button>
+                <span className="muted small">{full ? "This race is full, so your horse runs in the next one." : "Same build as last time. Change it in the Pony up box below."}</span>
               </>
             ) : (
               <>
@@ -324,7 +332,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
               <button className="primary" onClick={() => setAskSignup(true)}>🥕 Out of carrots: get more</button>
             ) : (
               <button className="primary" disabled={busy || left < 0 || build.name.trim().length < 2} onClick={submit}>
-                {entered ? "Update my entry" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
+                {entered ? "Update my entry" : full ? `🥕 Pony up ${rules.entryFee} carrots and get in line` : `🥕 Pony up ${rules.entryFee} carrots and enter`}
               </button>
             )}
             {entered && <button className="ghost" onClick={() => setOpen(false)}>Cancel</button>}

@@ -5,7 +5,7 @@ import type { Build, Runner } from "./engine";
 import type { Look, Totals, TraitId } from "./data";
 import { isMainSite } from "./site";
 
-export type Entry = Runner & { uid: string; fee: number; look?: Look };
+export type Entry = Runner & { uid: string; fee: number; look?: Look; queuedFrom?: number }; // queuedFrom: the full race it waited in line for
 
 export type HistoryItem = {
   raceId: number;
