@@ -127,13 +127,14 @@ export const levelFor = (xp: number) => Math.floor(Math.sqrt(xp / 40)) + 1;
 export const xpForLevel = (lvl: number) => (lvl - 1) * (lvl - 1) * 40;
 
 // Cosmetics, bought with carrots. "hat" sits on the jockey, "mane" recolours the horse's mane and tail,
-// "cloth" adds a pattern to the saddle cloth.
-export type CosmeticSlot = "hat" | "mane" | "cloth";
+// "cloth" adds a pattern to the saddle cloth, and "breed" changes the horse itself (the unicorn).
+export type CosmeticSlot = "hat" | "mane" | "cloth" | "breed";
 export const COSMETICS: Record<string, { slot: CosmeticSlot; name: string; price: number; emoji: string }> = {
   "hat-flower": { slot: "hat", name: "Daisy crown", price: 300, emoji: "🌼" },
   "hat-top": { slot: "hat", name: "Top hat", price: 800, emoji: "🎩" },
   "hat-crown": { slot: "hat", name: "Golden crown", price: 2500, emoji: "👑" },
-  "hat-unicorn": { slot: "hat", name: "Unicorn horn", price: 1200, emoji: "🦄" },
+  // Keeps its first id so anyone who already bought the horn still owns the Unicorn.
+  "hat-unicorn": { slot: "breed", name: "Unicorn", price: 1200, emoji: "🦄" },
   "mane-rainbow": { slot: "mane", name: "Rainbow mane", price: 1500, emoji: "🌈" },
   "mane-gold": { slot: "mane", name: "Golden mane", price: 1000, emoji: "✨" },
   "mane-mint": { slot: "mane", name: "Mint mane", price: 400, emoji: "🍃" },

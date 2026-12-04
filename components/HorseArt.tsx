@@ -12,7 +12,9 @@ export const COATS = [
   { name: "Brown", body: "#8a5a3c", dark: "#2e1d12" },
 ];
 
-export type Look = { hat?: string; mane?: string; cloth?: string };
+export type Look = { hat?: string; mane?: string; cloth?: string; breed?: string };
+// The Unicorn turns the whole horse white, mane and tail included, and puts a horn on its forehead.
+const UNICORN = { name: "Unicorn", body: "#fdfbff", dark: "#e4deec" };
 const MANES: Record<string, string> = { "mane-gold": "#f2c14e", "mane-mint": "#7fd8b5" };
 
 export function coatFor(name: string) {
@@ -46,12 +48,13 @@ function HorseArt({
   const held = new Set([...(props ?? []), ...(prop ? [prop] : [])]);
   const has = (id: string) => held.has(id);
   // A chosen coat wins; older entries without one fall back to a colour worked out from the name.
-  const c = coat !== undefined && COATS[coat] ? COATS[coat] : coatFor(name || "horse");
+  const unicorn = look?.breed === "hat-unicorn";
+  const c = unicorn ? UNICORN : coat !== undefined && COATS[coat] ? COATS[coat] : coatFor(name || "horse");
   // Tack-shop cosmetics: a mane colour (also used for the tail), a hat for the jockey, a saddle cloth pattern.
   const rainbow = look?.mane === "mane-rainbow";
-  const mane = rainbow ? `url(#rb${uid})` : (look?.mane && MANES[look.mane]) || c.dark;
+  const mane = rainbow ? `url(#rb${uid})` : (look?.mane && MANES[look.mane]) || (unicorn ? "#f6f2fb" : c.dark);
   const cls = `horse ${running ? "running" : "idle"} ${tired ? "tired" : ""} ${has("skis") ? "sliding" : ""} ${has("springs") ? "bouncing" : ""}`;
-  const hoof = has("horseshoes") ? `url(#dh${uid})` : "#2b211a";
+  const hoof = has("horseshoes") ? `url(#dh${uid})` : unicorn ? "#c9bfd6" : "#2b211a";
   const springs = has("springs");
   return (
     <svg className={cls} width={size} height={size * 0.8} viewBox="0 0 125 100" style={flip ? { transform: "scaleX(-1)" } : undefined} aria-label={name}>
@@ -127,6 +130,12 @@ function HorseArt({
         {/* mane and forelock */}
         <path className="mane" d="M94 14 C 88 18, 84 24, 80 32 C 78 38, 76 42, 74 46 L 79 46 C 82 38, 86 30, 92 22 Z" fill={mane} />
         <path d="M97 14 C 99 15, 100 17, 99.5 19.5 C 98 18, 96.5 16.5, 95.5 15 Z" fill={mane} />
+        {unicorn && (
+          <g>
+            <path d="M100 16.2 L 110.5 0.5 L 104.6 18.2 Z" fill="#fff6d6" stroke="#c9a227" strokeWidth="0.8" strokeLinejoin="round" />
+            <path d="M101.6 14.6 L 105 16.4 M103.6 11.4 L 106.4 12.8 M105.6 8.2 L 107.7 9.2 M107.6 5 L 109 5.7" stroke="#e6b84a" strokeWidth="0.9" strokeLinecap="round" />
+          </g>
+        )}
         {/* bridle: cheek strap behind the eye, noseband and bit at the mouth */}
         <path d="M96.5 17 L 104 34" stroke="#3b2a1a" strokeWidth="1.5" strokeLinecap="round" />
         <path d="M105.8 35.4 L 112.6 22.4" stroke="#3b2a1a" strokeWidth="1.5" strokeLinecap="round" />
@@ -184,13 +193,6 @@ function HorseArt({
           )}
           {look?.hat === "hat-crown" && (
             <g><path d="M68.5 13.2 L 69 5 L 71.8 9 L 74 3.5 L 76.2 9 L 79 5 L 79.5 13.2 Z" fill="#f5c542" stroke="#a8740a" strokeWidth="0.8" /><circle cx="74" cy="11" r="1" fill="#e63946" /><circle cx="70.8" cy="11.4" r="0.7" fill="#2a9d8f" /><circle cx="77.2" cy="11.4" r="0.7" fill="#2a9d8f" /></g>
-          )}
-          {look?.hat === "hat-unicorn" && (
-            <g>
-              <path d="M70.5 13 L 74 -1 L 77.5 13 Z" fill="#fdf6ff" stroke="#b48ad8" strokeWidth="0.8" strokeLinejoin="round" />
-              <path d="M71.3 10 L 76.6 8.4 M72.1 6.6 L 75.8 5.2 M72.9 3.4 L 75 2.6" stroke="#f7a8d8" strokeWidth="1" strokeLinecap="round" />
-              <path d="M68.5 13.4 Q 74 11 79.5 13.4" stroke="#b48ad8" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-            </g>
           )}
           {look?.hat === "hat-flower" && (
             <g>

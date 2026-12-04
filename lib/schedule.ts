@@ -93,7 +93,8 @@ export async function startClock(raceId: number): Promise<boolean> {
 }
 // The host: the player who has been in the lobby longest and still has the game open. They can start the
 // race early instead of waiting out the countdown. When they close the game, the next player in line takes over.
-export const HOST_START = ENTRY_LOCK + 5; // when the host starts, the gates open this many seconds later
+// When the host starts, entries lock at once and the gates open this many seconds later.
+export const HOST_START = 5;
 const SEEN_FOR = 30; // a player counts as still here this long after their game last checked in
 const SEEN_EVERY = 8; // how often an open game refreshes that
 
