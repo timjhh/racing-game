@@ -198,7 +198,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
               </>
             ) : (
               <>
-                <button className="primary" onClick={openBox}>🐴 Pony up a horse</button>
+                <button className="primary" onClick={openBox}>🐴 Pony up</button>
                 <span className="muted small">Name your horse and pick its build, then enter.</span>
               </>
             )}
@@ -212,7 +212,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
 
     {lobby.open && (
         <details className="panel ponytab" id="ponyup" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary>🐴 Pony up a horse</summary>
+          <summary>🐴 Pony up</summary>
         <div className="builder">
           <div className="preview">
             <div className="preview-stage">
