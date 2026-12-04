@@ -31,9 +31,9 @@ export type GameState = {
   live: { raceId: number; postTime: number; card: CardView } | null;
   lobby: {
     raceId: number; postTime: number | null; closesAt: number | null; open: boolean; card: CardView; myDraft: TraitCard[];
-    entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; you: boolean; bot?: boolean }[];
+    entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; you: boolean; bot?: boolean; line?: number }[];
     host: { owner: string; name: string; you: boolean } | null;
-    myEntry: (BuildIn & { look?: Look; carried?: string[] }) | null;
+    myEntry: (BuildIn & { look?: Look; carried?: string[]; line?: number }) | null;
   } | null;
   nextPost: number | null;
   last: {

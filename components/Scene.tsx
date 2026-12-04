@@ -181,7 +181,7 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
                 <div>The gate is empty. Pony up and be first in!</div>
               </div>
             ) : (
-              entrants.slice(0, 12).map((e, i) => (
+              entrants.filter((e) => !e.line).slice(0, 12).map((e, i) => (
                 <div key={i} className={`waiting ${e.you ? "you" : ""}`} style={{ left: `${4 + (i % 6) * 15}%`, bottom: `${i < 6 ? 6 : 26}%`, zIndex: i < 6 ? 3 : 2, animationDelay: `${i * 0.37}s` }}>
                   <HorseArt silk={e.silk} trim={e.trim} coat={e.coat} look={e.look} name={e.name} size={i < 6 ? 96 : 82} you={e.you} />
                   <div className="nameplate">{e.name}<small>{e.owner}</small></div>

@@ -169,6 +169,12 @@ async function settle(p: Player): Promise<boolean> {
     const lane = r ? r.field.findIndex((f) => f.uid === p.uid) : -1;
     changed = true;
     if (!r || lane < 0) {
+      // It waited in line and was moved into a later race: follow it there.
+      const moved = await movedTo(h.raceId, p.uid);
+      if (moved !== null) {
+        h.raceId = moved;
+        continue;
+      }
       refund(h);
       continue;
     }
@@ -230,7 +236,8 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   const s = store();
   const entries = await s.getEntries(raceId);
   const existing = entries.find((e) => e.uid === p.uid);
-  if (!existing && entries.length >= MAX_FIELD) throw new Error("This race is full. Try the next one.");
+  // A full race doesn't turn anyone away: later entries wait in line and run in the next race.
+  const line = existing ? 0 : Math.max(0, entries.length - MAX_FIELD + 1);
   // Every entry costs carrots; new players start with enough for ten races.
   const fee = existing ? existing.fee : ENTRY_FEE;
   if (!existing && p.balance < fee) throw new Error(`You need ${fee} carrots to enter. Grab a carrot pack first.`);
@@ -247,7 +254,9 @@ export async function enter(p: Player, raceId: number, build: Build): Promise<En
   if (!existing) {
     p.balance -= fee;
     p.history = [{ raceId, horse: clean.name, status: "entered" as const, fee }, ...p.history].slice(0, 30);
-    await s.addChat({ nickname: "Paddock", kind: "system", at: nowSec(), text: `🐎 ${p.nickname} ponied up and entered ${clean.name}.` });
+    await s.addChat({ nickname: "Paddock", kind: "system", at: nowSec(), text: line
+      ? `🎟️ ${p.nickname} ponied up ${clean.name}, number ${line} in line for the next race.`
+      : `🐎 ${p.nickname} ponied up and entered ${clean.name}.` });
     // The first horse in starts the clock.
     if (await startClock(raceId))
       await s.addChat({ nickname: "Track Announcer", kind: "system", at: nowSec(), text: `⏱️ The clock is running for ${card.name}: gates open in ${Math.round(LOBBY_TIME / 60)} minute${Math.round(LOBBY_TIME / 60) === 1 ? "" : "s"}.` });
@@ -281,11 +290,42 @@ export async function withdraw(p: Player, raceId: number) {
   }
 }
 
+// ---------- the line for full races ----------
+
+/** The race a queued entry was moved into from `raceId`, or null. */
+async function movedTo(raceId: number, uid: string): Promise<number | null> {
+  for (let next = raceId + 1; next <= raceId + 5; next++) {
+    const e = (await store().getEntries(next)).find((x) => x.uid === uid);
+    if (e) return e.queuedFrom !== undefined && e.queuedFrom >= raceId ? next : null;
+  }
+  return null;
+}
+
+/** Once a race's gates open, the horses waiting in line past MAX_FIELD move into the next race, first in
+ *  line first, keeping their entry. That race's clock starts so its gates open LOBBY_TIME after its lobby does. */
+async function carryQueue(raceId: number, livePost: number) {
+  const s = store();
+  const next = raceId + 1;
+  const nextPost = await postTime(next);
+  if (nextPost !== null && nowSec() >= nextPost - ENTRY_LOCK) return; // too late: the next race is already locked
+  const entries = (await s.getEntries(raceId)).sort((a, b) => a.enteredAt - b.enteredAt);
+  const waiting = entries.slice(MAX_FIELD);
+  if (!waiting.length || !(await s.setOnce(`queue:${raceId}`))) return;
+  for (const e of waiting) {
+    await s.putEntry(next, { ...e, queuedFrom: raceId });
+    await s.removeEntry(raceId, e.uid);
+  }
+  await s.claimLink(`post:${next}`, String(Math.ceil(Math.max(livePost + RACE_WINDOW, nowSec()) + LOBBY_TIME)));
+  const n = waiting.length;
+  await s.addChat({ nickname: "Track Announcer", kind: "system", at: nowSec(), text: `🎟️ ${n} horse${n === 1 ? "" : "s"} waiting in line move${n === 1 ? "s" : ""} into ${getCard(next).name}, which opens when this race finishes.` });
+}
+
 // ---------- chat announcements ----------
 
 export async function announce() {
   const s = store();
   const sch = await schedule();
+  if (sch.live !== null) await carryQueue(sch.live, sch.livePost!);
   if (sch.live !== null && (await s.setOnce(`start:${sch.live}`))) {
     const r = await getResult(sch.live);
     const card = getCard(sch.live);
@@ -301,7 +341,7 @@ export async function announce() {
     if (r) {
       const card = getCard(done);
       const top = r.res.order.slice(0, 3).map((lane, i) => `${["1st", "2nd", "3rd"][i]} ${r.field[lane].name}${r.field[lane].pacer ? "" : ` (${r.field[lane].owner})`}`);
-      await s.addChat({ nickname: "Track Announcer", kind: "system", at: donePost + RACE_WINDOW, text: `🏁 ${card.name}: ${top.join(", ")}. The lobby for the next race is open, and its clock starts when the first horse enters.` });
+      await s.addChat({ nickname: "Track Announcer", kind: "system", at: donePost + RACE_WINDOW, text: `🏁 ${card.name}: ${top.join(", ")}. ${(await postTime(done + 1)) !== null ? "The lobby for the next race is open, and the horses that waited in line are already in it." : "The lobby for the next race is open, and its clock starts when the first horse enters."}` });
     }
   }
 }

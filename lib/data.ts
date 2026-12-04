@@ -110,7 +110,7 @@ export const ENTRY_FEE = 100; // one cent's worth of carrots
 // Every race runs at least FIELD_SIZE horses: bot horses fill the empty spots, one fewer for each player who
 // enters. Bots race for real but never win anything: a place they take just goes unclaimed.
 export const FIELD_SIZE = 5;
-export const MAX_FIELD = 12;
+export const MAX_FIELD = 8; // horses in one race; anyone past this waits in line for the next race
 export const CARROTS_PER_CENT = 100;
 
 // Packs a player can buy. Card and Link payments have a 50 cent minimum at Stripe; only stablecoin
