@@ -229,6 +229,8 @@ export default function Scene({ state, offset, sound }: { state: GameState; offs
                 const depth = n > 1 ? lane / (n - 1) : 0.5; // 0 = far lane, 1 = near lane
                 const size = 64 + depth * 30;
                 const finishedLong = view.done[lane] && t > race.times[lane] + 1;
+                // Once the first horse is home, stragglers still off the left of the screen just aren't drawn.
+                if (behind && view.done.some(Boolean)) return null;
                 return (
                   <div
                     key={lane}

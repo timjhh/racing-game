@@ -113,11 +113,6 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
       <p className="muted small">Carrots pay race entries and tack-shop items. Guests start with 100, enough for one race{state.player.signupCarrots ? `, and signing in with Google adds ${state.player.signupCarrots.toLocaleString()} more` : ""}. Carrots can&apos;t be cashed out.</p>
       <div className="packs">
         <div className="pack">
-          <b>{card.label}</b>
-          <span>${(card.cents / 100).toFixed(2)} · {card.pays}</span>
-          <button className="primary" disabled={!pay.card || busy} onClick={buyCard}>{pay.card ? (open ? "Checkout open below" : busy ? "Opening…" : "Buy") : "Coming soon"}</button>
-        </div>
-        <div className="pack">
           <b>{crypto.label}</b>
           <span>${(crypto.cents / 100).toFixed(2)} each · from a crypto wallet</span>
           {pay.testMode ? (
@@ -127,6 +122,11 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
           ) : (
             <button disabled>Coming soon</button>
           )}
+        </div>
+        <div className="pack">
+          <b>{card.label}</b>
+          <span>${(card.cents / 100).toFixed(2)} · {card.pays}</span>
+          <button className="primary" disabled={!pay.card || busy} onClick={buyCard}>{pay.card ? (open ? "Checkout open below" : busy ? "Opening…" : "Buy") : "Coming soon"}</button>
         </div>
       </div>
       {open && (
