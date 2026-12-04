@@ -11,7 +11,7 @@ const OLD_SLOT = 15 * 60;
 export const RACE_WINDOW = 200; // seconds the track is live after post time
 export const ENTRY_LOCK = 15; // entries close this many seconds before post
 // How long the lobby counts down once the first horse is in. LOBBY_SECONDS can shorten it for testing.
-export const LOBBY_TIME = Math.max(Number(process.env.LOBBY_SECONDS) || 10 * 60, 60);
+export const LOBBY_TIME = Math.max(Number(process.env.LOBBY_SECONDS) || 2 * 60, 60);
 
 // RACE_SECRET keeps upcoming race cards unpredictable. Without it, derive one from the (private) database URL.
 const SECRET =
