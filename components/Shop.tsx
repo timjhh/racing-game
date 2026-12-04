@@ -120,7 +120,13 @@ export function CarrotShop({ state, refresh }: { state: GameState; refresh: () =
         <div className="pack">
           <b>{crypto.label}</b>
           <span>${(crypto.cents / 100).toFixed(2)} each · from a crypto wallet</span>
-          <Wallet state={state} refresh={refresh} />
+          {pay.testMode ? (
+            <Wallet state={state} refresh={refresh} />
+          ) : pay.crypto ? (
+            <span className="muted small">Paid by an AI agent with a Tempo wallet. Link one under Connect your agent.</span>
+          ) : (
+            <button disabled>Coming soon</button>
+          )}
         </div>
       </div>
       {open && (

@@ -1,17 +1,20 @@
 // Carrot packs over MPP: payments of 1 cent per 100 carrots, in stablecoin on Tempo. Two ways the same
 // payment arrives: an HTTP 402 (a wallet in the browser, `npx mppx`) and an MCP tool call (an AI agent).
 //
-// This branch never takes real money:
-//  - With a Stripe sandbox (STRIPE_SECRET_KEY sk_test_ + STRIPE_PROFILE_ID profile_test_), payments settle
-//    into the sandbox through Stripe, on Tempo's test network.
-//  - Without one, payments go to a Tempo test-network address (TESTNET_RECIPIENT) so the flow can be tried
-//    end to end. Test-network dollars are free from a faucet and worth nothing. Set MPP_TESTNET=off to turn
-//    this off. Taking real money means a live Stripe account with crypto approved, and changing this file.
+// PAYMENT_MODE (lib/payments.ts) picks the side:
+//  - testmode, with a Stripe sandbox (sandbox secret key + a profile_test_ profile id): payments settle into
+//    the sandbox through Stripe, on Tempo's test network.
+//  - testmode without one: payments go to a Tempo test-network address (TESTNET_RECIPIENT) so the flow can be
+//    tried end to end. Test-network dollars are free from a faucet and worth nothing. MPP_TESTNET=off turns
+//    this off.
+//  - livemode: real USDC on Tempo, settled into the live Stripe account. Needs a live secret key, a live
+//    profile id (profile_, not profile_test_) and Stablecoins and Crypto approved on the account. Without all
+//    of them, 1 cent packs are off; live mode never falls back to the test network.
 import Stripe from "stripe";
 import { createHash, createHmac, randomBytes } from "crypto";
 import { Mppx, Store, Transport, stripe, tempo } from "mppx/server";
 import { PACKS } from "./data";
-import { stripeKey } from "./payments";
+import { isLive, stripeEnv, stripeKey } from "./payments";
 import { sqlRows, tablePrefix } from "./store";
 
 /** A test-network address with no key kept anywhere: test dollars paid to it are simply gone. */
@@ -19,7 +22,7 @@ export const TESTNET_RECIPIENT = "0xAE5DBFd4415AdEa17a6385eA870ED11cb110bAC9" as
 /** Tempo's test network and its test dollar, pathUSD (6 decimals). */
 export const TEMPO_TESTNET = { chainId: 42431, rpc: "https://rpc.moderato.tempo.xyz", pathUsd: "0x20c0000000000000000000000000000000000000" } as const;
 
-export type MppMode = "stripe-sandbox" | "testnet" | null;
+export type MppMode = "stripe-live" | "stripe-sandbox" | "testnet" | null;
 
 function safeStripeKey() {
   try {
@@ -32,7 +35,9 @@ function safeStripeKey() {
 /** Which way 1 cent packs are paid right now, or null when they're off. */
 export function mppMode(): MppMode {
   const key = safeStripeKey();
-  if (key && process.env.STRIPE_PROFILE_ID?.startsWith("profile_test_")) return "stripe-sandbox";
+  const profile = stripeEnv("PROFILE_ID") ?? "";
+  if (isLive()) return key && profile.startsWith("profile_") && !profile.startsWith("profile_test_") ? "stripe-live" : null;
+  if (key && profile.startsWith("profile_test_")) return "stripe-sandbox";
   if (process.env.MPP_TESTNET !== "off") return "testnet";
   return null;
 }
@@ -43,13 +48,16 @@ async function build(mode: Exclude<MppMode, null>) {
     : Store.memory();
   let seed: string;
   let methods;
-  if (mode === "stripe-sandbox") {
+  if (mode === "stripe-sandbox" || mode === "stripe-live") {
+    const live = mode === "stripe-live";
     const key = stripeKey()!;
     const client = new Stripe(key);
-    // Payments land at the account's Tempo deposit address: the one in the environment, or found (or made).
-    const address = process.env.TEMPO_DEPOSIT_ADDRESS || (await stripe.findOrCreateDepositAddress(client, "tempo"));
+    // Payments land at the account's Tempo deposit address: the one in the environment for this mode, or found (or made).
+    const address =
+      (live ? process.env.TEMPO_LIVE_DEPOSIT_ADDRESS : process.env.TEMPO_TEST_DEPOSIT_ADDRESS || process.env.TEMPO_DEPOSIT_ADDRESS) ||
+      (await stripe.findOrCreateDepositAddress(client, "tempo"));
     methods = stripe
-      .create({ client, networkId: process.env.STRIPE_PROFILE_ID!, livemode: false, store, depositAddresses: { tempo: address } })
+      .create({ client, networkId: stripeEnv("PROFILE_ID")!, livemode: live, store, depositAddresses: { tempo: address } })
       .defaultMethods({ exclude: ["spt"] });
     seed = key;
   } else {

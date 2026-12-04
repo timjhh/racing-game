@@ -40,7 +40,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (!mppMode()) return NextResponse.json({ ok: false, error: "1 cent packs aren't on." }, { status: 503 });
+  const m = mppMode();
+  if (!m || m === "stripe-live") return NextResponse.json({ ok: false, error: "The test wallet is off." }, { status: 503 });
   const body = (await req.json().catch(() => ({}))) as { address?: string };
   if (!isAddress(body.address)) return NextResponse.json({ ok: false, error: "Bad address." }, { status: 400 });
   // One fill per player every 10 minutes is plenty for testing.

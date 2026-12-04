@@ -39,7 +39,7 @@ export type GameState = {
     raceId: number; card: CardView; exhibition: boolean;
     order: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; time: number; you: boolean }[];
   };
-  payments: { card: boolean; publishableKey?: string | null; crypto: boolean; cryptoNetwork: "stripe-sandbox" | "testnet" | null; testMode: boolean; google: boolean };
+  payments: { card: boolean; publishableKey?: string | null; crypto: boolean; cryptoNetwork: "stripe-live" | "stripe-sandbox" | "testnet" | null; testMode: boolean; google: boolean };
   player: {
     nickname: string; balance: number;
     history: {

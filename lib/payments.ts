@@ -3,22 +3,43 @@
 //  - 1 cent packs (100 carrots each) over MPP, paid in stablecoin on Tempo, for wallets and agents (lib/mpp.ts).
 // Card and Link payments can't go below 50 cents at Stripe, so the 1 cent pack is stablecoin only.
 //
-// This branch only ever talks to a Stripe sandbox: it refuses any key that isn't a test key. Taking real
-// money is a deliberate change to make later, after Stripe approves the account for it.
+// PAYMENT_MODE picks the Stripe account side: "testmode" (the default, and anything that isn't "livemode")
+// uses the sandbox, "livemode" takes real money. Each mode reads its own keys, so flipping PAYMENT_MODE is the
+// whole switch:
+//   test: STRIPE_TEST_SECRET_KEY, STRIPE_TEST_PUBLISHABLE_KEY, STRIPE_TEST_WEBHOOK_SECRET, STRIPE_TEST_PROFILE_ID
+//   live: STRIPE_LIVE_SECRET_KEY, STRIPE_LIVE_PUBLISHABLE_KEY, STRIPE_LIVE_WEBHOOK_SECRET, STRIPE_LIVE_PROFILE_ID
+// and either mode falls back to the plain STRIPE_* name. A key from the wrong side is refused, so a sandbox key
+// never runs in live mode and a live key never runs in test mode.
 import { createHmac, timingSafeEqual } from "crypto";
 import { PACKS } from "./data";
 
 export type PaymentsConfig = {
   card: boolean; // Checkout (Link or card) is set up
   publishableKey: string | null; // when set, Checkout opens inside the game instead of on Stripe's page
-  testMode: true;
+  testMode: boolean;
 };
 
-/** The Stripe sandbox key, or null when none is set. Throws on a live key. */
+export type PaymentMode = "test" | "live";
+
+/** "live" only when PAYMENT_MODE is livemode (or live); everything else is the sandbox. */
+export function paymentMode(): PaymentMode {
+  return /^live(mode)?$/i.test((process.env.PAYMENT_MODE ?? "").trim()) ? "live" : "test";
+}
+export const isLive = () => paymentMode() === "live";
+
+/** A Stripe setting for the current mode: STRIPE_LIVE_<name> or STRIPE_TEST_<name>, else STRIPE_<name>. */
+export function stripeEnv(name: string): string | undefined {
+  const side = isLive() ? "LIVE" : "TEST";
+  return process.env[`STRIPE_${side}_${name}`] || process.env[`STRIPE_${name}`] || undefined;
+}
+
+/** The Stripe secret key for the current mode, or null when none is set. Throws on a key from the other mode. */
 export function stripeKey(): string | null {
-  const k = process.env.STRIPE_SECRET_KEY;
+  const k = stripeEnv("SECRET_KEY");
   if (!k) return null;
-  if (!/^(sk|rk)_test_/.test(k)) throw new Error("This build only takes Stripe sandbox keys (sk_test_ or rk_test_).");
+  if (isLive()) {
+    if (!/^(sk|rk)_live_/.test(k)) throw new Error("PAYMENT_MODE is livemode, but the Stripe secret key isn't a live key (sk_live_ or rk_live_).");
+  } else if (!/^(sk|rk)_test_/.test(k)) throw new Error("PAYMENT_MODE is testmode, but the Stripe secret key isn't a sandbox key (sk_test_ or rk_test_).");
   return k;
 }
 
@@ -29,12 +50,13 @@ export function paymentsConfig(): PaymentsConfig {
   } catch {
     key = null;
   }
-  const pk = process.env.STRIPE_PUBLISHABLE_KEY ?? "";
+  const pk = stripeEnv("PUBLISHABLE_KEY") ?? "";
+  const live = isLive();
   return {
     card: !!key,
-    // The publishable key is meant for the browser. Only a sandbox one is accepted, to match the secret key.
-    publishableKey: key && /^pk_test_[A-Za-z0-9]+$/.test(pk) ? pk : null,
-    testMode: true,
+    // The publishable key is meant for the browser. It has to be from the same mode as the secret key.
+    publishableKey: key && (live ? /^pk_live_[A-Za-z0-9]+$/ : /^pk_test_[A-Za-z0-9]+$/).test(pk) ? pk : null,
+    testMode: !live,
   };
 }
 
@@ -100,7 +122,7 @@ export async function createEmbeddedCheckout(uid: string, origin: string): Promi
   return { id: s.id, clientSecret: s.client_secret };
 }
 
-/** A Checkout page for the 50 cent pack (used when no publishable key is set). Link shows up there when it's on in the sandbox's payment methods. */
+/** A Checkout page for the 50 cent pack (used when no publishable key is set). Link shows up there when it's on in the account's payment methods. */
 export async function createCardCheckout(uid: string, origin: string): Promise<string> {
   const s = await stripeApi<CheckoutSession>("POST", "checkout/sessions", {
     ...packParams(uid),
@@ -113,14 +135,14 @@ export async function createCardCheckout(uid: string, origin: string): Promise<s
 
 /** Checks a finished Checkout Session and says who to credit, or null if it isn't a paid carrot pack. */
 export async function paidCardSession(sessionId: string): Promise<{ uid: string; carrots: number; key: string } | null> {
-  if (!/^cs_test_[A-Za-z0-9]+$/.test(sessionId)) return null;
+  if (!(isLive() ? /^cs_live_[A-Za-z0-9]+$/ : /^cs_test_[A-Za-z0-9]+$/).test(sessionId)) return null;
   const s = await stripeApi<CheckoutSession>("GET", `checkout/sessions/${sessionId}`);
   return sessionCredit(s);
 }
 
 function sessionCredit(s: CheckoutSession) {
   const pack = PACKS.card;
-  if (s.livemode) return null;
+  if (s.livemode !== isLive()) return null; // a session from the other mode never credits
   if (s.payment_status !== "paid" || s.metadata?.pack !== "card") return null;
   if (s.amount_total !== pack.cents || s.currency !== "usd") return null;
   const uid = s.metadata.uid ?? s.client_reference_id;
@@ -130,7 +152,7 @@ function sessionCredit(s: CheckoutSession) {
 
 /** Verifies a Stripe webhook and returns a carrot credit for a completed carrot-pack Checkout, if it is one. */
 export function webhookCredit(payload: string, sigHeader: string | null) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const secret = stripeEnv("WEBHOOK_SECRET");
   if (!secret || !sigHeader) throw new Error("Webhook isn't set up.");
   const parts = Object.fromEntries(sigHeader.split(",").map((kv) => kv.split("=") as [string, string]));
   const t = Number(parts.t);
@@ -143,7 +165,7 @@ export function webhookCredit(payload: string, sigHeader: string | null) {
   });
   if (!ok) throw new Error("Bad signature.");
   const event = JSON.parse(payload) as { type: string; livemode: boolean; data: { object: CheckoutSession } };
-  if (event.livemode) return null;
+  if (event.livemode !== isLive()) return null;
   if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") return null;
   return sessionCredit(event.data.object);
 }
