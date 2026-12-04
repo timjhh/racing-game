@@ -30,7 +30,8 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
   const rules = state.rules;
   const entered = !!lobby.myEntry;
   const [build, setBuild] = useState<BuildIn>(() => lobby.myEntry ?? defaultBuild(state));
-  const [editing, setEditing] = useState(!entered);
+  // The horse editor is its own tab, closed at first. Players with a horse from last time can enter it as is.
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [askSignup, setAskSignup] = useState(false);
@@ -51,7 +52,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
   // A new race card means the trait offer changed.
   useEffect(() => {
     setBuild((b) => (lobby.myDraft.some((d) => d.id === b.trait) ? b : { ...b, trait: lobby.myDraft[0].id }));
-    setEditing(!lobby.myEntry);
+    setOpen(false);
   }, [lobby.raceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const spent = Object.values(build.stats).reduce((s, v) => s + v - rules.statBase, 0);
@@ -86,8 +87,13 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     const r = await fetch("/api/enter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ raceId: lobby.raceId, build }) });
     const d = await r.json();
     setBusy(false);
-    if (!d.ok) return setMsg(d.error);
-    setEditing(false);
+    if (!d.ok) {
+      setMsg(d.error);
+      // A quick entry that needs a fix (a name, too many points) opens the editor.
+      setOpen(true);
+      return;
+    }
+    setOpen(false);
     // The lobby already shows the horse, so a fresh entry needs no extra note.
     setMsg(entered ? "Entry updated." : null);
     refresh();
@@ -98,7 +104,6 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     const d = await r.json();
     setBusy(false);
     setMsg(d.ok ? "Withdrawn and refunded." : d.error);
-    setEditing(true);
     refresh();
   }
 
@@ -115,6 +120,8 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
   const c = lobby.card;
   const realCount = lobby.entrants.filter((e) => !e.bot).length;
   const botCount = lobby.entrants.length - realCount;
+  const named = build.name.trim().length >= 2;
+  const canEnter = left >= 0 && named;
 
   return (
     <div className="panel ponyup">
@@ -163,17 +170,36 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
 
       {!lobby.open ? (
         <div className="notice">Entries are closed. The gates open in {fmtClock((lobby.postTime ?? now) - now)}.</div>
-      ) : entered && !editing ? (
-        <div className="entered">
-          <p>✅ <b>{lobby.myEntry!.name}</b> is in the lobby. {lobby.closesAt === null ? "The clock is starting." : `Entries lock in ${fmtClock(closesIn)}.`}</p>
-          <div className="row">
-            <button onClick={() => setEditing(true)}>Change build</button>
-            <button className="ghost" disabled={busy} onClick={withdraw}>Withdraw and refund</button>
-          </div>
-        </div>
       ) : (
+        <>
+        {entered ? (
+          <div className="entered">
+            <p>✅ <b>{lobby.myEntry!.name}</b> is in the lobby. {lobby.closesAt === null ? "The clock is starting." : `Entries lock in ${fmtClock(closesIn)}.`}</p>
+            <div className="row">
+              <button onClick={() => setOpen(true)}>Change build</button>
+              <button className="ghost" disabled={busy} onClick={withdraw}>Withdraw and refund</button>
+            </div>
+          </div>
+        ) : (
+          <div className="entered quick">
+            {broke ? (
+              <button className="primary" onClick={() => setAskSignup(true)}>🥕 Out of carrots: get more</button>
+            ) : canEnter ? (
+              <>
+                <button className="primary" disabled={busy} onClick={submit}>🥕 Enter {build.name.trim()} for {rules.entryFee} carrots</button>
+                <span className="muted small">Same build as last time. Change it under Pony up.</span>
+              </>
+            ) : (
+              <>
+                <button className="primary" onClick={() => setOpen(true)}>🐴 Pony up a horse</button>
+                <span className="muted small">Name your horse and pick its build, then enter.</span>
+              </>
+            )}
+          </div>
+        )}
+        <details className="ponytab" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary>🐴 Pony up: edit your horse</summary>
         <div className="builder">
-          <h3>🐴 Pony up</h3>
           <div className="preview">
             <div className="preview-stage">
               <HorseArt silk={build.silk} trim={build.trim} coat={build.coat ?? 0} look={state.player.look} name={build.name || "Your horse"} size={170} props={heldProps} running={heldProps.length > 0} />
@@ -287,10 +313,12 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
                 {entered ? "Update my entry" : `🥕 Pony up ${rules.entryFee} carrots and enter`}
               </button>
             )}
-            {entered && <button className="ghost" onClick={() => setEditing(false)}>Cancel</button>}
+            {entered && <button className="ghost" onClick={() => setOpen(false)}>Cancel</button>}
             <span className="muted small">{lobby.closesAt === null ? "Your entry starts the clock" : `Entries lock in ${fmtClock(closesIn)}`}</span>
           </div>
         </div>
+        </details>
+        </>
       )}
       {msg && <div className="notice">{msg}</div>}
       {askSignup && <SignupDialog state={state} reason="carrots" onClose={() => setAskSignup(false)} />}
