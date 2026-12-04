@@ -54,7 +54,8 @@ export function paymentsConfig(): PaymentsConfig {
   } catch {
     key = null;
   }
-  const pk = stripeEnv("PUBLISHABLE_KEY") ?? "";
+  // Stripe provisioning hands the publishable key over as NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY.
+  const pk = stripeEnv("PUBLISHABLE_KEY") ?? process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
   const live = isLive();
   return {
     card: !!key,
