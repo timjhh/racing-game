@@ -112,7 +112,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     const r = await fetch("/api/lobby/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ raceId: lobby.raceId }) });
     const d = await r.json().catch(() => ({ ok: false, error: "Couldn't start the race." }));
     setBusy(false);
-    setMsg(d.ok ? "You started the race. Gates open shortly." : d.error);
+    setMsg(d.ok ? "🚩 You started the race. The gates open in a few seconds." : d.error);
     refresh();
   }
 
@@ -176,7 +176,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
       </div>
 
       {!lobby.open ? (
-        <div className="notice">Entries are closed. The gates open in {fmtClock((lobby.postTime ?? now) - now)}.</div>
+        <div className="notice">Entries are closed. The gates open in {fmtClock(Math.max(0, (lobby.postTime ?? now) - now))}.</div>
       ) : (
         <>
         {entered ? (
@@ -206,7 +206,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
         )}
         </>
       )}
-      {msg && !open && <div className="notice">{msg}</div>}
+      {msg && (!open || !lobby.open) && <div className="notice">{msg}</div>}
       {askSignup && <SignupDialog state={state} reason="carrots" onClose={() => setAskSignup(false)} />}
     </div>
 
