@@ -116,6 +116,12 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
     refresh();
   }
 
+  // The builder is its own box further down, so opening it also brings it into view.
+  function openBox() {
+    setOpen(true);
+    setTimeout(() => document.getElementById("ponyup")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
+
   const closesIn = (lobby.closesAt ?? now) - now;
   const c = lobby.card;
   const realCount = lobby.entrants.filter((e) => !e.bot).length;
@@ -124,6 +130,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
   const canEnter = left >= 0 && named;
 
   return (
+    <>
     <div className="panel ponyup">
       <div className="race-card">
         <div>
@@ -176,7 +183,7 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
           <div className="entered">
             <p>✅ <b>{lobby.myEntry!.name}</b> is in the lobby. {lobby.closesAt === null ? "The clock is starting." : `Entries lock in ${fmtClock(closesIn)}.`}</p>
             <div className="row">
-              <button onClick={() => setOpen(true)}>Change build</button>
+              <button onClick={openBox}>Change build</button>
               <button className="ghost" disabled={busy} onClick={withdraw}>Withdraw and refund</button>
             </div>
           </div>
@@ -187,18 +194,25 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
             ) : canEnter ? (
               <>
                 <button className="primary" disabled={busy} onClick={submit}>🥕 Enter {build.name.trim()} for {rules.entryFee} carrots</button>
-                <span className="muted small">Same build as last time. Change it under Pony up.</span>
+                <span className="muted small">Same build as last time. Change it in the Pony up box below.</span>
               </>
             ) : (
               <>
-                <button className="primary" onClick={() => setOpen(true)}>🐴 Pony up a horse</button>
+                <button className="primary" onClick={openBox}>🐴 Pony up</button>
                 <span className="muted small">Name your horse and pick its build, then enter.</span>
               </>
             )}
           </div>
         )}
-        <details className="ponytab" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary>🐴 Pony up: edit your horse</summary>
+        </>
+      )}
+      {msg && !open && <div className="notice">{msg}</div>}
+      {askSignup && <SignupDialog state={state} reason="carrots" onClose={() => setAskSignup(false)} />}
+    </div>
+
+    {lobby.open && (
+        <details className="panel ponytab" id="ponyup" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary>🐴 Pony up</summary>
         <div className="builder">
           <div className="preview">
             <div className="preview-stage">
@@ -317,11 +331,9 @@ export default function PonyUp({ state, offset, refresh }: { state: GameState; o
             <span className="muted small">{lobby.closesAt === null ? "Your entry starts the clock" : `Entries lock in ${fmtClock(closesIn)}`}</span>
           </div>
         </div>
+        {msg && <div className="notice">{msg}</div>}
         </details>
-        </>
-      )}
-      {msg && <div className="notice">{msg}</div>}
-      {askSignup && <SignupDialog state={state} reason="carrots" onClose={() => setAskSignup(false)} />}
-    </div>
+    )}
+    </>
   );
 }

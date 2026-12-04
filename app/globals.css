@@ -425,8 +425,7 @@ button.linkish { background: none; border: none; box-shadow: none; text-decorati
 .embedded-checkout .embedded-actions .primary { flex: 1; }
 .lobby .host { margin: 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .lobby .host p { margin: 0; }
 
-/* Pony up is its own tab, closed at first, like Connect your agent. */
-.ponytab { margin-top: 12px; border-top: 2px dashed rgba(0,0,0,.12); padding-top: 10px; }
+/* Pony up is its own box, closed at first, like the tack shop. */
 .ponytab summary { cursor: pointer; font-family: var(--head); font-weight: 600; font-size: 17px; }
 .ponytab .builder { margin-top: 10px; border-top: 0; padding-top: 0; }
 .entered.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
