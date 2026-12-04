@@ -13,7 +13,7 @@ export async function POST(req: Request) {
     if (body.action === "buy") await buyCosmetic(p, String(body.id ?? ""));
     else if (body.action === "wear") {
       const slot = body.slot as CosmeticSlot;
-      if (!["hat", "mane", "cloth"].includes(slot)) throw new Error("Unknown slot.");
+      if (!["hat", "mane", "cloth", "breed"].includes(slot)) throw new Error("Unknown slot.");
       const id = body.id ? String(body.id) : null;
       if (id && COSMETICS[id]?.slot !== slot) throw new Error("That doesn't go there.");
       await wearCosmetic(p, slot, id);

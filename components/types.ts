@@ -8,7 +8,7 @@ export type CardView = {
   weather: { id: string; text: string };
   twist: { id: string; name: string; text: string };
 };
-export type Look = { hat?: string; mane?: string; cloth?: string };
+export type Look = { hat?: string; mane?: string; cloth?: string; breed?: string };
 export type Stats = { grit: number; whimsy: number; spirit: number };
 export type BuildIn = {
   name: string; silk: string; trim: string; coat?: number; stats: Stats; trait: string;
@@ -21,7 +21,7 @@ export type Rules = {
   styles: { name: string; text: string }[];
   efforts: { value: number; name: string }[];
   packs: { id: "card" | "crypto"; cents: number; carrots: number; label: string; pays: string }[];
-  cosmetics: { id: string; slot: "hat" | "mane" | "cloth"; name: string; price: number; emoji: string }[];
+  cosmetics: { id: string; slot: "hat" | "mane" | "cloth" | "breed"; name: string; price: number; emoji: string }[];
   badges: { id: string; name: string; emoji: string; text: string }[];
 };
 export type GameState = {
