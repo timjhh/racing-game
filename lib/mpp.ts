@@ -15,6 +15,11 @@ import { createHash, createHmac, randomBytes } from "crypto";
 import { Mppx, Store, Transport, stripe, tempo } from "mppx/server";
 import { PACKS } from "./data";
 import { isLive, stripeEnv, stripeKey } from "./payments";
+import { isMainSite } from "./site";
+
+// The live Stripe profile that receives 1 cent payments on paddockrush.com (public: stripe.com/@sealabs).
+const MAIN_LIVE_PROFILE = "profile_61VrjqLgLtvD9yiCMA6VrjqKRRSQRssaQ94AWz3WqCSu";
+const profileId = () => stripeEnv("PROFILE_ID") || (isMainSite && isLive() ? MAIN_LIVE_PROFILE : "");
 import { sqlRows, tablePrefix } from "./store";
 
 /** A test-network address with no key kept anywhere: test dollars paid to it are simply gone. */
@@ -35,7 +40,7 @@ function safeStripeKey() {
 /** Which way 1 cent packs are paid right now, or null when they're off. */
 export function mppMode(): MppMode {
   const key = safeStripeKey();
-  const profile = stripeEnv("PROFILE_ID") ?? "";
+  const profile = profileId();
   if (isLive()) return key && profile.startsWith("profile_") && !profile.startsWith("profile_test_") ? "stripe-live" : null;
   if (key && profile.startsWith("profile_test_")) return "stripe-sandbox";
   if (process.env.MPP_TESTNET !== "off") return "testnet";
@@ -57,7 +62,7 @@ async function build(mode: Exclude<MppMode, null>) {
       (live ? process.env.TEMPO_LIVE_DEPOSIT_ADDRESS : process.env.TEMPO_TEST_DEPOSIT_ADDRESS || process.env.TEMPO_DEPOSIT_ADDRESS) ||
       (await stripe.findOrCreateDepositAddress(client, "tempo"));
     methods = stripe
-      .create({ client, networkId: stripeEnv("PROFILE_ID")!, livemode: live, store, depositAddresses: { tempo: address } })
+      .create({ client, networkId: profileId(), livemode: live, store, depositAddresses: { tempo: address } })
       .defaultMethods({ exclude: ["spt"] });
     seed = key;
   } else {

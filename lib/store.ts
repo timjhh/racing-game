@@ -3,6 +3,7 @@
 // otherwise (fine for local dev, not shared across serverless instances).
 import type { Build, Runner } from "./engine";
 import type { Look, Totals, TraitId } from "./data";
+import { isMainSite } from "./site";
 
 export type Entry = Runner & { uid: string; fee: number; look?: Look };
 
@@ -70,9 +71,9 @@ export interface Store {
 const xpOf = (p: Player) => p.totals.xp ?? 0;
 // Tables (Postgres) and keys (Redis) start with this, so a test branch can share a database without
 // touching the live game's rows.
-// Table and key prefix. This branch defaults to its own "rgtest" tables so a test site can share the
-// live database without touching live players or races. Set RG_TABLE_PREFIX=rg when going live.
-const PREFIX = /^[a-z_]{1,20}$/.test(process.env.RG_TABLE_PREFIX ?? "") ? process.env.RG_TABLE_PREFIX! : "rgtest";
+// Table and key prefix: paddockrush.com (the main site) uses "rg", the test site its own "rgtest" tables, so
+// both can share one database without touching each other's players or races. RG_TABLE_PREFIX overrides.
+const PREFIX = /^[a-z_]{1,20}$/.test(process.env.RG_TABLE_PREFIX ?? "") ? process.env.RG_TABLE_PREFIX! : isMainSite ? "rg" : "rgtest";
 
 const CHAT_KEEP = 200;
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));

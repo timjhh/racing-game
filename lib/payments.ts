@@ -10,6 +10,7 @@
 //   live: STRIPE_LIVE_SECRET_KEY, STRIPE_LIVE_PUBLISHABLE_KEY, STRIPE_LIVE_WEBHOOK_SECRET, STRIPE_LIVE_PROFILE_ID
 // and either mode falls back to the plain STRIPE_* name. A key from the wrong side is refused, so a sandbox key
 // never runs in live mode and a live key never runs in test mode.
+import { isMainSite } from "./site";
 import { createHmac, timingSafeEqual } from "crypto";
 import { PACKS } from "./data";
 
@@ -21,9 +22,12 @@ export type PaymentsConfig = {
 
 export type PaymentMode = "test" | "live";
 
-/** "live" only when PAYMENT_MODE is livemode (or live); everything else is the sandbox. */
+/** "live" when PAYMENT_MODE is livemode (or live), "test" for any other value. Unset, the main site
+ *  (paddockrush.com) is live and the test site uses the sandbox. */
 export function paymentMode(): PaymentMode {
-  return /^live(mode)?$/i.test((process.env.PAYMENT_MODE ?? "").trim()) ? "live" : "test";
+  const m = (process.env.PAYMENT_MODE ?? "").trim();
+  if (!m) return isMainSite ? "live" : "test";
+  return /^live(mode)?$/i.test(m) ? "live" : "test";
 }
 export const isLive = () => paymentMode() === "live";
 
