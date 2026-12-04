@@ -20,7 +20,7 @@ const planWins: Record<string, number> = {};
 for (let k = 0; k < 150; k++) {
   const card = makeCard(k, "seed" + k);
   const field: Runner[] = Object.entries(archetypes).map(([n, a], i) => {
-    const base = { ...(a as Build), name: n, silk: "#000000", trim: "#ffffff", trait: card.draft[0], owner: n, enteredAt: i };
+    const base = { ...(a as Build), name: n, silk: "#000000", trim: "#ffffff", trait: "steady" as Build["trait"], owner: n, enteredAt: i };
     let best = plans[0], bestT = 1e9;
     for (const p of plans) {
       const t = simulate(card, [{ ...base, plan: p }]).duration;

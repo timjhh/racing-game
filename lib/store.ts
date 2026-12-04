@@ -2,8 +2,10 @@
 // DATABASE_URL is set, Upstash Redis (or Vercel KV) when its env vars are set, and an in-memory store
 // otherwise (fine for local dev, not shared across serverless instances).
 import type { Build, Runner } from "./engine";
+import type { Look, Totals, TraitId } from "./data";
+import { isMainSite } from "./site";
 
-export type Entry = Runner & { uid: string; fee: number };
+export type Entry = Runner & { uid: string; fee: number; look?: Look };
 
 export type HistoryItem = {
   raceId: number;
@@ -13,6 +15,9 @@ export type HistoryItem = {
   field?: number;
   prize?: number;
   exhibition?: boolean;
+  fee?: number; // carrots paid to enter (0 for an old free first race)
+  trophy?: "gold" | "silver" | "bronze";
+  xp?: number;
 };
 
 export type Player = {
@@ -24,8 +29,24 @@ export type Player = {
   lastChatAt: number;
   lastBuild?: Build;
   history: HistoryItem[];
-  totals: { races: number; wins: number; podiums: number; prizes: number };
+  totals: Totals;
+  v?: number; // economy version: 2 = bought carrots, trophies instead of carrot prizes
+  freeRaceUsed?: boolean;
+  owned?: string[]; // cosmetics bought
+  look?: Look; // cosmetics being worn
+  badges?: { id: string; at: number }[];
+  payId?: string; // public id other people or agents can pay carrots to
+  google?: { sub: string; email?: string; name?: string };
+  signupBonus?: boolean; // got the one-time carrots for signing in with Google
+  // A streak of top-three finishes in trophy races. The horse keeps these cards into its next race;
+  // finishing fourth or worse in a trophy race ends it. Exhibitions and withdrawals leave it alone.
+  streak?: { cards: TraitId[]; races: number };
+  purchases?: { key: string; carrots: number; via: string; at: number }[];
+  linkCode?: { code: string; expires: number }; // the one agent link code that's open right now
+  agents?: { id: string; name: string; at: number; hash: string }[]; // AI agents linked to this player
 };
+
+export type LeaderRow = { nickname: string; xp: number; wins: number };
 
 export type ChatMessage = { id: number; nickname: string; text: string; at: number; kind: "user" | "system" };
 
@@ -38,8 +59,21 @@ export interface Store {
   addChat(m: Omit<ChatMessage, "id">): Promise<ChatMessage>;
   getChat(after: number): Promise<ChatMessage[]>;
   setOnce(key: string): Promise<boolean>;
-  leaderboard(n: number): Promise<{ nickname: string; balance: number }[]>;
+  leaderboard(n: number): Promise<LeaderRow[]>;
+  /** Link a sign-in (e.g. "google:<sub>") or a pay id to a player uid. */
+  getLink(key: string): Promise<string | null>;
+  setLink(key: string, uid: string): Promise<void>;
+  /** Permanently claim a key (e.g. a payment id) for a uid. True only for the first claim. */
+  claimLink(key: string, uid: string): Promise<boolean>;
+  deleteLink(key: string): Promise<void>;
 }
+
+const xpOf = (p: Player) => p.totals.xp ?? 0;
+// Tables (Postgres) and keys (Redis) start with this, so a test branch can share a database without
+// touching the live game's rows.
+// Table and key prefix: paddockrush.com (the main site) uses "rg", the test site its own "rgtest" tables, so
+// both can share one database without touching each other's players or races. RG_TABLE_PREFIX overrides.
+const PREFIX = /^[a-z_]{1,20}$/.test(process.env.RG_TABLE_PREFIX ?? "") ? process.env.RG_TABLE_PREFIX! : isMainSite ? "rg" : "rgtest";
 
 const CHAT_KEEP = 200;
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -50,6 +84,7 @@ class MemoryStore implements Store {
   chat: ChatMessage[] = [];
   seq = 0;
   flags = new Set<string>();
+  links = new Map<string, string>();
   async getPlayer(uid: string) {
     const p = this.players.get(uid);
     return p ? clone(p) : null;
@@ -85,9 +120,23 @@ class MemoryStore implements Store {
   async leaderboard(n: number) {
     return [...this.players.values()]
       .filter((p) => p.totals.races > 0)
-      .sort((a, b) => b.balance - a.balance)
+      .sort((a, b) => xpOf(b) - xpOf(a))
       .slice(0, n)
-      .map((p) => ({ nickname: p.nickname, balance: p.balance }));
+      .map((p) => ({ nickname: p.nickname, xp: xpOf(p), wins: p.totals.wins }));
+  }
+  async getLink(key: string) {
+    return this.links.get(key) ?? null;
+  }
+  async setLink(key: string, uid: string) {
+    this.links.set(key, uid);
+  }
+  async claimLink(key: string, uid: string) {
+    if (this.links.has(key)) return false;
+    this.links.set(key, uid);
+    return true;
+  }
+  async deleteLink(key: string) {
+    this.links.delete(key);
   }
 }
 
@@ -105,50 +154,62 @@ class RedisStore implements Store {
     return json.result as T;
   }
   async getPlayer(uid: string) {
-    const s = await this.cmd<string | null>("GET", `rg:player:${uid}`);
+    const s = await this.cmd<string | null>("GET", `${PREFIX}:player:${uid}`);
     return s ? (JSON.parse(s) as Player) : null;
   }
   async savePlayer(p: Player) {
-    await this.cmd("SET", `rg:player:${p.uid}`, JSON.stringify(p), "EX", 60 * 60 * 24 * 90);
+    await this.cmd("SET", `${PREFIX}:player:${p.uid}`, JSON.stringify(p), "EX", 60 * 60 * 24 * 90);
     if (p.totals.races > 0) {
-      await this.cmd("ZADD", "rg:lb", p.balance, p.uid);
-      await this.cmd("HSET", "rg:names", p.uid, p.nickname);
+      await this.cmd("ZADD", `${PREFIX}:lb`, xpOf(p), p.uid);
+      await this.cmd("HSET", `${PREFIX}:names`, p.uid, p.nickname);
     }
   }
   async getEntries(raceId: number) {
-    const raw = await this.cmd<string[]>("HVALS", `rg:entries:${raceId}`);
+    const raw = await this.cmd<string[]>("HVALS", `${PREFIX}:entries:${raceId}`);
     return (raw ?? []).map((s) => JSON.parse(s) as Entry);
   }
   async putEntry(raceId: number, e: Entry) {
-    await this.cmd("HSET", `rg:entries:${raceId}`, e.uid, JSON.stringify(e));
-    await this.cmd("EXPIRE", `rg:entries:${raceId}`, 60 * 60 * 24 * 3);
+    await this.cmd("HSET", `${PREFIX}:entries:${raceId}`, e.uid, JSON.stringify(e));
+    await this.cmd("EXPIRE", `${PREFIX}:entries:${raceId}`, 60 * 60 * 24 * 3);
   }
   async removeEntry(raceId: number, uid: string) {
-    await this.cmd("HDEL", `rg:entries:${raceId}`, uid);
+    await this.cmd("HDEL", `${PREFIX}:entries:${raceId}`, uid);
   }
   async addChat(m: Omit<ChatMessage, "id">) {
-    const id = await this.cmd<number>("INCR", "rg:chat:seq");
+    const id = await this.cmd<number>("INCR", `${PREFIX}:chat:seq`);
     const msg = { ...m, id };
-    await this.cmd("RPUSH", "rg:chat", JSON.stringify(msg));
-    await this.cmd("LTRIM", "rg:chat", -CHAT_KEEP, -1);
+    await this.cmd("RPUSH", `${PREFIX}:chat`, JSON.stringify(msg));
+    await this.cmd("LTRIM", `${PREFIX}:chat`, -CHAT_KEEP, -1);
     return msg;
   }
   async getChat(after: number) {
-    const raw = await this.cmd<string[]>("LRANGE", "rg:chat", -100, -1);
+    const raw = await this.cmd<string[]>("LRANGE", `${PREFIX}:chat`, -100, -1);
     return raw.map((s) => JSON.parse(s) as ChatMessage).filter((m) => m.id > after).sort((a, b) => a.id - b.id);
   }
   async setOnce(key: string) {
-    const r = await this.cmd<string | null>("SET", `rg:flag:${key}`, "1", "NX", "EX", 60 * 60 * 24);
+    const r = await this.cmd<string | null>("SET", `${PREFIX}:flag:${key}`, "1", "NX", "EX", 60 * 60 * 24);
     return r === "OK";
   }
   async leaderboard(n: number) {
-    const raw = await this.cmd<string[]>("ZREVRANGE", "rg:lb", 0, n - 1, "WITHSCORES");
-    const out: { nickname: string; balance: number }[] = [];
+    const raw = await this.cmd<string[]>("ZREVRANGE", `${PREFIX}:lb`, 0, n - 1, "WITHSCORES");
+    const out: LeaderRow[] = [];
     for (let i = 0; i < raw.length; i += 2) {
-      const name = await this.cmd<string | null>("HGET", "rg:names", raw[i]);
-      out.push({ nickname: name ?? "Player", balance: Number(raw[i + 1]) });
+      const p = await this.getPlayer(raw[i]);
+      out.push({ nickname: p?.nickname ?? "Player", xp: Number(raw[i + 1]), wins: p?.totals.wins ?? 0 });
     }
     return out;
+  }
+  async getLink(key: string) {
+    return this.cmd<string | null>("GET", `${PREFIX}:link:${key}`);
+  }
+  async setLink(key: string, uid: string) {
+    await this.cmd("SET", `${PREFIX}:link:${key}`, uid);
+  }
+  async claimLink(key: string, uid: string) {
+    return (await this.cmd<string | null>("SET", `${PREFIX}:link:${key}`, uid, "NX")) === "OK";
+  }
+  async deleteLink(key: string) {
+    await this.cmd("DEL", `${PREFIX}:link:${key}`);
   }
 }
 
@@ -180,11 +241,12 @@ class PgStore implements Store {
     if (!this.ready) {
       this.ready = (async () => {
         for (const ddl of [
-          "CREATE TABLE IF NOT EXISTS rg_players (uid text PRIMARY KEY, nickname text NOT NULL, balance integer NOT NULL, races integer NOT NULL DEFAULT 0, data text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())",
-          "CREATE INDEX IF NOT EXISTS rg_players_lb ON rg_players (balance DESC) WHERE races > 0",
-          "CREATE TABLE IF NOT EXISTS rg_entries (race_id bigint NOT NULL, uid text NOT NULL, data text NOT NULL, PRIMARY KEY (race_id, uid))",
-          "CREATE TABLE IF NOT EXISTS rg_chat (id bigserial PRIMARY KEY, data text NOT NULL)",
-          "CREATE TABLE IF NOT EXISTS rg_flags (key text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())",
+          `CREATE TABLE IF NOT EXISTS ${PREFIX}_players (uid text PRIMARY KEY, nickname text NOT NULL, balance integer NOT NULL, races integer NOT NULL DEFAULT 0, data text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,
+          `CREATE INDEX IF NOT EXISTS ${PREFIX}_players_lb ON ${PREFIX}_players (balance DESC) WHERE races > 0`,
+          `CREATE TABLE IF NOT EXISTS ${PREFIX}_entries (race_id bigint NOT NULL, uid text NOT NULL, data text NOT NULL, PRIMARY KEY (race_id, uid))`,
+          `CREATE TABLE IF NOT EXISTS ${PREFIX}_chat (id bigserial PRIMARY KEY, data text NOT NULL)`,
+          `CREATE TABLE IF NOT EXISTS ${PREFIX}_flags (key text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())`,
+          `CREATE TABLE IF NOT EXISTS ${PREFIX}_links (key text PRIMARY KEY, uid text NOT NULL)`,
         ])
           await this.raw(ddl);
       })().catch((e) => {
@@ -196,48 +258,63 @@ class PgStore implements Store {
     return this.raw(query, params);
   }
   async getPlayer(uid: string) {
-    const rows = await this.q("SELECT data FROM rg_players WHERE uid = $1", [uid]);
+    const rows = await this.q(`SELECT data FROM ${PREFIX}_players WHERE uid = $1`, [uid]);
     return rows[0]?.[0] ? (JSON.parse(rows[0][0]) as Player) : null;
   }
   async savePlayer(p: Player) {
+    // The balance column holds experience points here, which is what the leaderboard ranks by.
     await this.q(
-      "INSERT INTO rg_players (uid, nickname, balance, races, data, updated_at) VALUES ($1, $2, $3, $4, $5, now()) " +
+      `INSERT INTO ${PREFIX}_players (uid, nickname, balance, races, data, updated_at) VALUES ($1, $2, $3, $4, $5, now()) ` +
         "ON CONFLICT (uid) DO UPDATE SET nickname = EXCLUDED.nickname, balance = EXCLUDED.balance, races = EXCLUDED.races, data = EXCLUDED.data, updated_at = now()",
-      [p.uid, p.nickname, p.balance, p.totals.races, JSON.stringify(p)],
+      [p.uid, p.nickname, xpOf(p), p.totals.races, JSON.stringify(p)],
     );
   }
   async getEntries(raceId: number) {
-    const rows = await this.q("SELECT data FROM rg_entries WHERE race_id = $1", [raceId]);
+    const rows = await this.q(`SELECT data FROM ${PREFIX}_entries WHERE race_id = $1`, [raceId]);
     return rows.map((r) => JSON.parse(r[0] as string) as Entry);
   }
   async putEntry(raceId: number, e: Entry) {
     await this.q(
-      "INSERT INTO rg_entries (race_id, uid, data) VALUES ($1, $2, $3) ON CONFLICT (race_id, uid) DO UPDATE SET data = EXCLUDED.data",
+      `INSERT INTO ${PREFIX}_entries (race_id, uid, data) VALUES ($1, $2, $3) ON CONFLICT (race_id, uid) DO UPDATE SET data = EXCLUDED.data`,
       [raceId, e.uid, JSON.stringify(e)],
     );
-    if (raceId % 20 === 0) await this.q("DELETE FROM rg_entries WHERE race_id < $1", [raceId - 300]);
+    if (raceId % 20 === 0) await this.q(`DELETE FROM ${PREFIX}_entries WHERE race_id < $1`, [raceId - 300]);
   }
   async removeEntry(raceId: number, uid: string) {
-    await this.q("DELETE FROM rg_entries WHERE race_id = $1 AND uid = $2", [raceId, uid]);
+    await this.q(`DELETE FROM ${PREFIX}_entries WHERE race_id = $1 AND uid = $2`, [raceId, uid]);
   }
   async addChat(m: Omit<ChatMessage, "id">) {
-    const rows = await this.q("INSERT INTO rg_chat (data) VALUES ($1) RETURNING id", [JSON.stringify(m)]);
+    const rows = await this.q(`INSERT INTO ${PREFIX}_chat (data) VALUES ($1) RETURNING id`, [JSON.stringify(m)]);
     const id = Number(rows[0][0]);
-    if (id % 50 === 0) await this.q("DELETE FROM rg_chat WHERE id <= $1", [id - CHAT_KEEP]);
+    if (id % 50 === 0) await this.q(`DELETE FROM ${PREFIX}_chat WHERE id <= $1`, [id - CHAT_KEEP]);
     return { ...m, id };
   }
   async getChat(after: number) {
-    const rows = await this.q("SELECT id, data FROM rg_chat WHERE id > $1 ORDER BY id DESC LIMIT 100", [after]);
+    const rows = await this.q(`SELECT id, data FROM ${PREFIX}_chat WHERE id > $1 ORDER BY id DESC LIMIT 100`, [after]);
     return rows.map((r) => ({ ...(JSON.parse(r[1] as string) as Omit<ChatMessage, "id">), id: Number(r[0]) })).reverse();
   }
   async setOnce(key: string) {
-    const rows = await this.q("INSERT INTO rg_flags (key) VALUES ($1) ON CONFLICT (key) DO NOTHING RETURNING key", [key]);
-    if (Math.random() < 0.02) await this.q("DELETE FROM rg_flags WHERE created_at < now() - interval '3 days'");
+    const rows = await this.q(`INSERT INTO ${PREFIX}_flags (key) VALUES ($1) ON CONFLICT (key) DO NOTHING RETURNING key`, [key]);
+    if (Math.random() < 0.02) await this.q(`DELETE FROM ${PREFIX}_flags WHERE created_at < now() - interval '3 days'`);
     return rows.length === 1;
   }
+  async deleteLink(key: string) {
+    await this.q(`DELETE FROM ${PREFIX}_links WHERE key = $1`, [key]);
+  }
   async leaderboard(n: number) {
-    const rows = await this.q("SELECT nickname, balance FROM rg_players WHERE races > 0 ORDER BY balance DESC LIMIT $1", [n]);
-    return rows.map((r) => ({ nickname: r[0] ?? "Player", balance: Number(r[1]) }));
+    const rows = await this.q(`SELECT nickname, balance, data FROM ${PREFIX}_players WHERE races > 0 ORDER BY balance DESC LIMIT $1`, [n]);
+    return rows.map((r) => ({ nickname: r[0] ?? "Player", xp: Number(r[1]), wins: (JSON.parse(r[2] ?? "{}") as Player).totals?.wins ?? 0 }));
+  }
+  async getLink(key: string) {
+    const rows = await this.q(`SELECT uid FROM ${PREFIX}_links WHERE key = $1`, [key]);
+    return rows[0]?.[0] ?? null;
+  }
+  async setLink(key: string, uid: string) {
+    await this.q(`INSERT INTO ${PREFIX}_links (key, uid) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET uid = EXCLUDED.uid`, [key, uid]);
+  }
+  async claimLink(key: string, uid: string) {
+    const rows = await this.q(`INSERT INTO ${PREFIX}_links (key, uid) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING RETURNING key`, [key, uid]);
+    return rows.length === 1;
   }
 }
 
@@ -255,3 +332,20 @@ export function store(): Store {
   return g.__store;
 }
 export const usingSharedStore = () => Boolean(process.env.DATABASE_URL || (env().url && env().token));
+
+/** One Postgres statement returning rows as objects, for libraries that bring their own tables (MPP's replay store). */
+export async function sqlRows(query: string, params: unknown[]): Promise<Record<string, unknown>[]> {
+  const conn = process.env.DATABASE_URL;
+  if (!conn) throw new Error("No database.");
+  const host = new URL(conn).hostname;
+  const res = await fetch(`https://${host.replace(/^[^.]+\./, "api.")}/sql`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Neon-Connection-String": conn },
+    body: JSON.stringify({ query, params }),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as { rows?: Record<string, unknown>[]; message?: string };
+  if (!res.ok) throw new Error(`Database error: ${json.message ?? res.status}`);
+  return json.rows ?? [];
+}
+export const tablePrefix = () => PREFIX;

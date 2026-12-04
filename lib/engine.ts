@@ -4,6 +4,7 @@
 import {
   DISTANCES, EFFORT, Effort, GOINGS, Going, RACE_PREFIX, RACE_SUFFIX, STAT_BASE, STAT_KEYS, STAT_MAX,
   STAT_POINTS, StatKey, Style, normStats, TRAIT_IDS, TRAITS, TWISTS, TraitId, TwistId, Weather,
+  PLAIN_TRAIT_IDS, PROP_IDS, PROP_BOOST,
 } from "./data";
 import { clamp, makeRng, pick, shuffle, weighted } from "./rng";
 
@@ -18,7 +19,18 @@ export type Build = {
   style: Style;
   plan: [Effort, Effort, Effort]; // effort for each third of the race
   coat?: number; // index into the coat colours the horse is drawn with
+  carried?: TraitId[]; // cards kept from a streak of top-three trophy finishes, oldest first (set by the server)
 };
+
+// A horse on a streak keeps every card it picked and adds one more each race, up to this many in all.
+export const MAX_CARDS = 5;
+/** Every card a horse races with: the ones its streak carries plus this race's pick. */
+export const cardsOf = (b: { trait: TraitId; carried?: TraitId[] }): TraitId[] => [...(b.carried ?? []), b.trait];
+/** The prop drawn on the horse: its newest one. */
+/** Every prop the horse carries, oldest first. */
+export const propsOf = (b: { trait: TraitId; carried?: TraitId[] }): TraitId[] => cardsOf(b).filter((t) => TRAITS[t]?.prop);
+export const shownProp = (b: { trait: TraitId; carried?: TraitId[] }): TraitId | null =>
+  [...cardsOf(b)].reverse().find((t) => TRAITS[t]?.prop) ?? null;
 
 export const COAT_COUNT = 7;
 
@@ -31,7 +43,6 @@ export type Card = {
   going: Going;
   weather: Weather;
   twist: TwistId;
-  draft: TraitId[]; // the three trait cards every entrant chooses from
 };
 
 export type RaceEvent = { t: number; lane: number; kind: string; text: string };
@@ -57,8 +68,9 @@ export function makeCard(raceId: number, seed: string): Card {
   const twist = weighted<TwistId>(r, [
     ["calm", 2], ["tailwind", 1], ["shadows", 1.5], ["sprint", 1.5], ["bramble", 1.5], ["feed", 1.5], ["uphill", 1.5], ["night", 1],
   ]);
-  const weather = weighted<Weather>(r, [["Clear", 4], ["Windy", 2], ["Rain", 2], ["Fog", 1], ["Heatwave", 1]]);
-  let going = pick(r, GOINGS);
+  const weather = weighted<Weather>(r, [["Clear", 4], ["Windy", 2], ["Rain", 2], ["Fog", 1], ["Heatwave", 1], ["Snow", 1.5]]);
+  let going: Going = pick(r, GOINGS);
+  if (weather === "Snow") going = "Snowy";
   if (weather === "Rain" && (going === "Firm" || going === "Good")) going = r() < 0.5 ? "Soft" : "Heavy";
   if (weather === "Heatwave" && (going === "Soft" || going === "Heavy")) going = "Firm";
   return {
@@ -66,13 +78,47 @@ export function makeCard(raceId: number, seed: string): Card {
     name: `The ${pick(r, RACE_PREFIX)} ${pick(r, RACE_SUFFIX)}`,
     distance: pick(r, DISTANCES),
     going, weather, twist,
-    draft: shuffle(r, TRAIT_IDS).slice(0, 3),
   };
+}
+
+// ---------- trait cards (each player draws their own) ----------
+
+/** Props that suit today's conditions turn up three times as often. */
+function propSuits(card: Card, t: TraitId) {
+  const night = card.twist === "night";
+  switch (t) {
+    case "skis": return card.weather === "Snow";
+    case "umbrella": return card.weather === "Rain";
+    case "kite": return card.weather === "Windy";
+    case "lantern": return card.weather === "Fog" || night;
+    case "shades": return card.weather === "Heatwave" || card.weather === "Clear";
+    case "springs": return card.going === "Firm" || card.going === "Good";
+    default: return false;
+  }
+}
+
+/** A player's hand for one race: two traits and one prop, drawn from their own seed. Cards the horse
+ *  already carries from a streak are left out, so it never draws the same one twice. */
+export function drawCards(card: Card, seed: string, exclude: TraitId[] = []): TraitId[] {
+  const r = makeRng(seed);
+  const traits = shuffle(r, PLAIN_TRAIT_IDS.filter((t) => !exclude.includes(t))).slice(0, 2);
+  const prop = weighted<TraitId>(r, PROP_IDS.filter((t) => !exclude.includes(t)).map((t) => [t, propSuits(card, t) ? 3 : 1] as [TraitId, number]));
+  return shuffle(r, [...traits, prop]);
+}
+
+/** Stats a horse actually races with: its points plus any stat props it carries (each one only once). */
+export function raceStats(b: { stats: Partial<Record<string, number>>; trait: TraitId; carried?: TraitId[] }): Stats {
+  const s = normStats(b.stats);
+  const cards = cardsOf(b);
+  if (cards.includes("horseshoes")) s.grit += PROP_BOOST;
+  if (cards.includes("bedazzler")) s.whimsy += PROP_BOOST;
+  if (cards.includes("poster")) s.spirit += PROP_BOOST;
+  return s;
 }
 
 // ---------- validating a player's build ----------
 
-export function validateBuild(b: Build, card: Card): string | null {
+export function validateBuild(b: Build, draft: TraitId[]): string | null {
   if (!/^[A-Za-z0-9 '.-]{2,24}$/.test(b.name?.trim() ?? "")) return "Give your horse a name of 2 to 24 letters, numbers or spaces.";
   let spent = 0;
   for (const k of STAT_KEYS) {
@@ -81,7 +127,7 @@ export function validateBuild(b: Build, card: Card): string | null {
     spent += v - STAT_BASE;
   }
   if (spent > STAT_POINTS) return `You can spend at most ${STAT_POINTS} points.`;
-  if (!card.draft.includes(b.trait)) return "Pick one of this race's three trait cards.";
+  if (!draft.includes(b.trait)) return "Pick one of the three trait cards you were dealt for this race.";
   if (!["Front-runner", "Stalker", "Closer"].includes(b.style)) return "Pick a running style.";
   if (!Array.isArray(b.plan) || b.plan.length !== 3 || !b.plan.every((e) => e === 1 || e === 2 || e === 3)) return "Set an effort for each third of the race.";
   if (!/^#[0-9a-fA-F]{6}$/.test(b.silk) || !/^#[0-9a-fA-F]{6}$/.test(b.trim)) return "Pick silk colours.";
@@ -89,7 +135,7 @@ export function validateBuild(b: Build, card: Card): string | null {
   return null;
 }
 
-// ---------- AI horses (exhibition races only, never eligible for prizes) ----------
+// ---------- bot horses (fill every race up to FIELD_SIZE, never eligible for anything) ----------
 
 const AI_NAMES = ["Clockwork Clover", "Byte Bramble", "Robo Rascal", "Silicon Sorrel", "Tin Thistle", "Circuit Cinder", "Pixel Pippin", "Gizmo Gallop", "Static Sparrow", "Data Dapple"];
 const AI_SILKS: [string, string][] = [["#8d99ae", "#2b2d42"], ["#7f5539", "#ede0d4"], ["#bc6c25", "#fefae0"], ["#577590", "#f9c74f"], ["#6d597a", "#e9c46a"], ["#3a5a40", "#dad7cd"]];
@@ -112,7 +158,7 @@ export function aiHorses(count: number, card: Card): Runner[] {
     const effort = () => (1 + Math.floor(r() * 3)) as Effort;
     out.push({
       name: `${names[i % names.length]} (Bot)`, silk: silks[i % silks.length][0], trim: silks[i % silks.length][1],
-      coat: Math.floor(r() * COAT_COUNT), stats, trait: pick(r, card.draft),
+      coat: Math.floor(r() * COAT_COUNT), stats, trait: pick(r, TRAIT_IDS),
       style: pick(r, ["Front-runner", "Stalker", "Closer"] as Style[]), plan: [effort(), effort(), effort()],
       owner: "Bot", pacer: true, enteredAt: Number.MAX_SAFE_INTEGER - 10 + i,
     });
@@ -124,6 +170,8 @@ export function aiHorses(count: number, card: Card): Runner[] {
 
 type State = {
   b: Runner;
+  cards: Set<TraitId>;
+  s: Stats;
   top: number;
   accel: number;
   energy: number;
@@ -137,34 +185,45 @@ type State = {
   fed: boolean;
 };
 
-const goingSpeed: Record<Going, number> = { Firm: 1, Good: 0.99, Soft: 0.955, Heavy: 0.92 };
-const goingDrain: Record<Going, number> = { Firm: 0.95, Good: 1, Soft: 1.08, Heavy: 1.16 };
+const goingSpeed: Record<Going, number> = { Firm: 1, Good: 0.99, Soft: 0.955, Heavy: 0.92, Snowy: 0.93 };
+const goingDrain: Record<Going, number> = { Firm: 0.95, Good: 1, Soft: 1.08, Heavy: 1.16, Snowy: 1.12 };
 
 export function simulate(card: Card, field: Runner[], opts: { record?: boolean } = {}): RaceResult {
   const dt = SIM_DT;
   const dist = card.distance;
   const tw = card.twist;
-  const draftingWorks = card.weather !== "Fog" && tw !== "night";
+  const dark = card.weather === "Fog" || tw === "night";
+  const firmish = card.going === "Firm" || card.going === "Good";
 
   const st: State[] = field.map((b) => {
-    const s = normStats(b.stats);
-    const has = (t: TraitId) => b.trait === t;
+    const s = raceStats(b);
+    const cards = new Set(cardsOf(b));
+    const has = (t: TraitId) => cards.has(t);
     // Spirit is top speed and stamina; Whimsy is handling and acceleration.
     let top = 16.5 + s.spirit * 0.004;
     let penalty = 1 - goingSpeed[card.going];
-    if (card.weather === "Rain") penalty += 0.02;
+    if (card.weather === "Rain" && !has("umbrella")) penalty += 0.02;
+    if (card.going === "Snowy" && has("skis")) penalty = 0; // skis glide over the snow
     penalty *= 1 - s.whimsy / 95;
     if (has("mudlark") && (card.going === "Soft" || card.going === "Heavy")) penalty = penalty * 0.2 - 0.01;
     top *= 1 - penalty;
-    if (has("firmfooted") && (card.going === "Firm" || card.going === "Good")) top *= 1.025;
+    if (has("firmfooted") && firmish) top *= 1.025;
     if (has("raindancer") && card.weather === "Rain") top *= 1.04;
-    if (has("nightowl") && (card.weather === "Fog" || tw === "night")) top *= 1.04;
+    if (has("nightowl") && dark) top *= 1.04;
+    if (has("skis") && card.going !== "Snowy") top *= 0.97;
+    if (has("umbrella")) top *= card.weather === "Rain" ? 1.02 : card.weather === "Windy" ? 0.98 : 1;
+    if (has("kite")) top *= card.weather === "Windy" ? 1.04 : 0.99;
+    if (has("lantern") && dark) top *= 1.03;
+    if (has("shades") && card.weather === "Clear") top *= 1.01;
+    if (has("shades") && card.weather === "Heatwave") top *= 1.02;
+    if (has("springs")) top *= firmish ? 1.025 : card.going === "Snowy" || card.going === "Soft" || card.going === "Heavy" ? 0.97 : 1;
     if (tw === "tailwind") top *= 1.03;
     let accel = 0.3 + s.whimsy * 0.04;
     if (tw === "sprint") accel *= 1.6;
     if (has("rocket")) accel *= 1.5;
+    if (has("springs") && firmish) accel *= 1.3;
     const energyMax = 70 + s.spirit * 1.0 + (has("ironlungs") ? 30 : 0);
-    return { b, top, accel, energy: energyMax, energyMax, d: 0, v: 0, finish: 0, spentAnnounced: false, drafted: false, lastEffort: b.plan[0], fed: false };
+    return { b, cards, s, top, accel, energy: energyMax, energyMax, d: 0, v: 0, finish: 0, spentAnnounced: false, drafted: false, lastEffort: b.plan[0], fed: false };
   });
 
   const events: RaceEvent[] = [];
@@ -195,7 +254,7 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
     st.forEach((x, lane) => {
       if (x.finish) return;
       const b = x.b;
-      const has = (tr: TraitId) => b.trait === tr;
+      const has = (tr: TraitId) => x.cards.has(tr);
       const p = x.d / dist;
       const third = p < 1 / 3 ? 0 : p < 2 / 3 ? 1 : 2;
       const effort = b.plan[third];
@@ -233,13 +292,15 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
 
       // Ground and weather drain.
       let gd = goingDrain[card.going];
-      gd = 1 + (gd - 1) * (1 - normStats(b.stats).whimsy / 110);
+      gd = 1 + (gd - 1) * (1 - x.s.whimsy / 110);
       if (tw === "bramble") gd *= 1.1;
       drain *= gd;
-      if (card.weather === "Heatwave") drain *= 1.12;
+      if (card.weather === "Heatwave" && !has("shades")) drain *= 1.12;
+      if (has("skis") && card.going === "Snowy") drain *= 0.9;
+      if (has("umbrella") && card.weather === "Rain") drain *= 0.88;
 
-      // Slipstream: tucked in 1 to 5 metres behind another horse.
-      if (draftingWorks && st.length > 1) {
+      // Slipstream: tucked in 1 to 5 metres behind another horse. Fog and night hide the field, unless you carry a lantern.
+      if ((!dark || has("lantern")) && st.length > 1) {
         const ahead = ds.some((d, j) => j !== lane && !st[j].finish && d - x.d >= 1 && d - x.d <= 5);
         if (ahead) {
           const save = has("slipstreamer") ? 0.35 : 0.15;
@@ -256,7 +317,7 @@ export function simulate(card: Card, field: Runner[], opts: { record?: boolean }
       const frac = x.energy / x.energyMax;
       if (x.energy <= 0) {
         const gritW = tw === "bramble" ? 2 : 1;
-        mult *= Math.min(0.95, 0.76 + normStats(b.stats).grit * 0.0018 * gritW + (has("steady") ? 0.04 : 0));
+        mult *= Math.min(0.95, 0.76 + x.s.grit * 0.0018 * gritW + (has("steady") ? 0.04 : 0));
         if (!x.spentAnnounced) {
           x.spentAnnounced = true;
           say(t, lane, "spent", `${b.name} has run out of gas!`);

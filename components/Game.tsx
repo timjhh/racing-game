@@ -3,6 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Scene from "./Scene";
 import PonyUp from "./PonyUp";
 import Loader from "./Loader";
+import { CarrotShop, Progress, TackShop } from "./Shop";
+import Agents from "./Agents";
+import SignupDialog from "./SignupDialog";
+import GoogleButton from "./GoogleButton";
 import { ChatMessage, GameState, fmtClock, ordinal } from "./types";
 
 export default function Game() {
@@ -52,6 +56,23 @@ export default function Game() {
     return () => clearInterval(id);
   }, [refresh]);
 
+  // Coming back from Stripe Checkout or Google sign-in: say how it went once, then tidy the address bar.
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const msg =
+      q.get("buy") === "done" ? "🥕 Carrots added. Thanks!" :
+      q.get("buy") === "pending" ? "Payment received. Your carrots will show up in a moment." :
+      q.get("buy") === "cancelled" ? "Checkout cancelled. Nothing was charged." :
+      q.get("signin") === "done" ? "Signed in. Your carrots and badges now follow you to any device." :
+      q.get("signin") === "failed" ? "Google sign-in didn't go through. Try again?" :
+      q.get("signin") === "unavailable" ? "Google sign-in isn't set up yet." : null;
+    if (msg) {
+      setFlash(msg);
+      window.history.replaceState(null, "", "/");
+    }
+  }, []);
+
   if (!state) return <Loader />;
 
   return (
@@ -59,6 +80,7 @@ export default function Game() {
       {!loaderGone && <Loader leaving={ready} />}
       <Header state={state} offset={offset} refresh={refresh} sound={sound} setSound={setSound} />
       {error && <div className="notice">{error}</div>}
+      {flash && <div className="notice" onClick={() => setFlash(null)}>{flash}</div>}
       {!state.config.sharedStore && (
         <div className="notice small">Prototype mode: players and chat are kept in this server&apos;s memory. Connect a Redis store before sharing it widely.</div>
       )}
@@ -70,15 +92,19 @@ export default function Game() {
           ) : (
             <div className="panel notice">🏇 They&apos;re racing! The lobby for the next race opens the moment this one finishes.</div>
           )}
+          <CarrotShop state={state} refresh={refresh} />
+          <Agents state={state} refresh={refresh} />
+          <TackShop state={state} refresh={refresh} />
           <HowToPlay state={state} />
         </section>
         <aside className="side-col">
           <Chat />
+          <Progress state={state} />
           <MyRaces state={state} />
           <Leaderboard state={state} />
         </aside>
       </main>
-      <footer className="muted small">Carrots are play money. No real money is involved in this prototype.</footer>
+      <footer className="muted small">{state.payments.testMode ? "Test mode: carrot packs use Stripe's sandbox, so no real money moves. " : ""}Races award trophies, badges and xp. Carrots can&apos;t be cashed out.</footer>
     </div>
   );
 }
@@ -86,13 +112,14 @@ export default function Game() {
 function Header({ state, offset, refresh, sound, setSound }: { state: GameState; offset: number; refresh: () => void; sound: boolean; setSound: (v: boolean) => void }) {
   const [now, setNow] = useState(Date.now() / 1000);
   const [editing, setEditing] = useState(false);
+  const [askSignup, setAskSignup] = useState(false);
   const [nick, setNick] = useState(state.player.nickname);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now() / 1000), 500);
     return () => clearInterval(id);
   }, []);
   const serverNow = now + offset;
-  const status = state.live ? "Race in progress" : `Next race in ${fmtClock(state.nextPost - serverNow)}`;
+  const status = state.live ? "Race in progress" : state.nextPost === null ? "Waiting for the first horse" : `Next race in ${fmtClock(state.nextPost - serverNow)}`;
 
   async function saveNick() {
     const r = await fetch("/api/me", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nickname: nick }) });
@@ -102,8 +129,8 @@ function Header({ state, offset, refresh, sound, setSound }: { state: GameState;
       refresh();
     } else alert(d.error);
   }
-  async function allowance() {
-    await fetch("/api/allowance", { method: "POST" });
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST" });
     refresh();
   }
 
@@ -123,12 +150,18 @@ function Header({ state, offset, refresh, sound, setSound }: { state: GameState;
             <button onClick={saveNick}>Save</button>
           </span>
         ) : (
-          <button className="link" onClick={() => setEditing(true)} title="Change your name">{state.player.nickname} ✎</button>
+          <button className="link" onClick={() => (state.player.google ? setEditing(true) : setAskSignup(true))} title={state.player.google ? "Change your name" : "Sign in with Google to choose your name"}>{state.player.nickname} ✎</button>
         )}
         <span className="chips">🥕 {state.player.balance.toLocaleString()}</span>
         <button className="sound" onClick={() => setSound(!sound)} title="Track sounds">{sound ? "🔊" : "🔇"}</button>
-        {state.player.canClaimAllowance && <button onClick={allowance}>Feed bag: +500 🥕</button>}
+        <a className="button" href="#carrots">Buy carrots</a>
+        {state.player.google ? (
+          <button className="link" onClick={signOut} title={state.player.google.email ?? undefined}>Sign out</button>
+        ) : state.payments.google ? (
+          <GoogleButton />
+        ) : null}
       </div>
+      {askSignup && <SignupDialog state={state} reason="name" onClose={() => setAskSignup(false)} />}
     </header>
   );
 }
@@ -200,7 +233,7 @@ function MyRaces({ state }: { state: GameState }) {
         <span><b>{p.totals.races}</b> races</span>
         <span><b>{p.totals.wins}</b> wins</span>
         <span><b>{p.totals.podiums}</b> podiums</span>
-        <span><b>{p.totals.prizes}</b> carrots won</span>
+        <span><b>{p.xp}</b> xp</span>
       </div>
       <ul className="history">
         {p.history.length === 0 && <li className="muted small">No races yet.</li>}
@@ -211,7 +244,7 @@ function MyRaces({ state }: { state: GameState }) {
               {h.status === "entered" && "in the lobby / running"}
               {h.status === "withdrawn" && "withdrawn"}
               {h.status === "refunded" && (h.place ? `${ordinal(h.place)} of ${h.field}, exhibition (refunded)` : "refunded")}
-              {h.status === "done" && `${ordinal(h.place!)} of ${h.field}${h.prize ? `, won ${h.prize}` : ""}`}
+              {h.status === "done" && `${ordinal(h.place!)} of ${h.field}${h.trophy ? ` ${{ gold: "🥇", silver: "🥈", bronze: "🥉" }[h.trophy]}` : ""}${h.xp ? `, +${h.xp} xp` : ""}`}
             </span>
           </li>
         ))}
@@ -226,7 +259,7 @@ function Leaderboard({ state }: { state: GameState }) {
       <div className="eyebrow">🌟 Top stables</div>
       {state.leaderboard.length === 0 ? <p className="muted small">Nobody has raced yet.</p> : (
         <ol className="leaders">
-          {state.leaderboard.map((l, i) => <li key={i}><span>{l.nickname}</span><span>🥕 {l.balance.toLocaleString()}</span></li>)}
+          {state.leaderboard.map((l, i) => <li key={i}><span>{l.nickname}</span><span>⭐ {l.xp.toLocaleString()} xp · {l.wins} {l.wins === 1 ? "win" : "wins"}</span></li>)}
         </ol>
       )}
     </div>
@@ -239,11 +272,16 @@ function HowToPlay({ state }: { state: GameState }) {
     <details className="panel how">
       <summary>📜 How it works</summary>
       <ul>
-        <li>A race goes off every 15 minutes. The lobby for the next race opens when the current race finishes, and entries lock {state.config.entryLock} seconds before the gates open.</li>
-        <li>To enter, you pony up {r.entryFee} carrots and build a horse for that race: name it, spread {r.statPoints} points across Grit, Whimsy and Spirit, pick one of the race&apos;s three trait cards, choose a running style and a pace plan.</li>
+        <li>The clock for a race starts when the first horse enters, and the gates open {Math.round(state.config.lobbyTime / 60)} minutes later. While the gate is empty, nothing counts down. Entries lock {state.config.entryLock} seconds before the gates open, and the next lobby opens when the race finishes.</li>
+          <li>The first player in the lobby is the host and can start the race early. If the host closes the game, the player who entered next takes over.</li>
+        <li>Guests start with 100 carrots, enough for one race at {r.entryFee}. Sign in with Google for 1,000 more and to choose your own name, and buy more carrots when you run low. For each race you build a horse: name it, spread {r.statPoints} points across Grit, Whimsy and Spirit, pick one of your three trait cards, choose a running style and a pace plan.</li>
+        <li>Every player is dealt their own three trait cards for each race: two traits and one prop. Props are gear your horse carries in the race, like skis that glide over snow or a kite that catches the wind. Props that suit the day&apos;s weather turn up more often.</li>
+        <li>Finish in the top three and your horse goes on a streak: it keeps every card it raced with and adds the one you pick next time, up to five cards. Finish fourth or worse and the streak ends. Withdrawing doesn&apos;t touch a streak.</li>
         <li>Every race card is different: distance, ground, weather and a twist. That is the roguelike part. A build that wins a short firm sprint can run out of gas in a long heavy race.</li>
         <li>No dice are rolled during a race. The same field on the same card always finishes the same way, so the builds and plans decide it. Ties go to whoever entered first.</li>
-        <li>You race other players, never the house. Prizes are fixed before entries open: {r.prizes.join(", ")} carrots for 1st to 3rd. With fewer than {r.minForPrizes} entrants it runs as an exhibition: bot horses with random stats fill the gate, they never win prizes, and everyone is refunded.</li>
+        <li>You race other players, never the house. The top three win gold, silver and bronze trophies plus xp ({r.xp.place.join(", ")} on top of {r.xp.race} for running). Wins and trophies unlock badges. Races never pay out carrots.</li>
+        <li>Every race runs at least {r.fieldSize} horses. Bot horses fill the empty spots, and one steps aside each time a player enters. Bots race for real, so you can race them for trophies and streaks, but they never win anything themselves.</li>
+        <li>Buy carrots in the carrot shop: {r.packs.map((p) => `${p.label} for $${(p.cents / 100).toFixed(2)} (${p.pays})`).join(", or ")}. Spend them on entries or tack-shop items for your horse.</li>
         <li>Use the practice gallop to test your build on the race&apos;s conditions before you enter.</li>
       </ul>
     </details>

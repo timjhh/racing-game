@@ -327,3 +327,106 @@ footer { text-align: center; padding: 22px 0; }
   .loader-runner { animation: none; left: 50%; transform: translateX(-50%); }
   .loader-dust, .loader-text { animation: none; }
 }
+
+/* carrot shop, tack shop, progress */
+a.button { display: inline-block; background: var(--card); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 12px; padding: 6px 13px; box-shadow: 2px 2px 0 var(--ink); font-weight: 600; text-decoration: none; }
+.tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #ffe08a; color: #6b4a00; margin-left: 6px; vertical-align: middle; }
+.packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 8px 0; }
+.pack { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; border: 1px dashed rgba(0,0,0,.18); }
+.pack code { word-break: break-all; background: rgba(0,0,0,.05); padding: 4px 6px; border-radius: 6px; }
+.tack-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.tack-list { list-style: none; padding: 0; margin: 0; flex: 1; min-width: 220px; display: grid; gap: 4px; }
+.tack-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.xpbar { height: 10px; border-radius: 6px; background: rgba(0,0,0,.08); overflow: hidden; margin: 6px 0 2px; }
+.xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffc94d, #ff8a3d); }
+.trophies { display: flex; gap: 12px; margin: 8px 0 4px; font-weight: 600; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { font-size: 20px; filter: grayscale(1); opacity: .3; cursor: help; }
+.badge.got { filter: none; opacity: 1; }
+.wallet-buy { display: flex; flex-wrap: wrap; gap: 6px; }
+.wallet-buy button { flex: 1 1 auto; }
+button.linkish { background: none; border: none; box-shadow: none; text-decoration: underline; padding: 2px 4px; color: inherit; }
+.agents .link-code { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 8px 0; }
+.agents .code-big { font: 700 32px var(--head); letter-spacing: 6px; background: var(--sun); border: 2px solid var(--ink); border-radius: 10px; padding: 4px 14px; }
+.agents code { word-break: break-all; background: rgba(0,0,0,.05); padding: 2px 6px; border-radius: 6px; }
+.agent-list { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.agent-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* props: gear from trait cards, drawn on the horse */
+.horse .rig { transform-box: fill-box; transform-origin: 50% 100%; }
+/* skis: the legs hold still and the horse glides instead of galloping */
+.horse.running.sliding .leg { animation: none; }
+.horse.running.sliding .legs-back .leg-a, .horse.running.sliding .legs-front .leg-b { transform: rotate(9deg); }
+.horse.running.sliding .legs-back .leg-b, .horse.running.sliding .legs-front .leg-a { transform: rotate(-6deg); }
+.horse.running.sliding .horse-body { animation: glideBody 1.3s ease-in-out infinite; }
+.horse.running.sliding .rig { animation: glide 1.3s ease-in-out infinite; }
+.horse.running.sliding .mane, .horse.running.sliding .tail { animation-duration: 0.6s; }
+.horse .spray circle { animation: spray 0.5s ease-out infinite; transform-box: fill-box; transform-origin: 100% 50%; }
+.horse .spray circle:nth-child(2) { animation-delay: 0.17s; }
+.horse .spray circle:nth-child(3) { animation-delay: 0.33s; }
+/* spring shoes: boing */
+.horse.running.bouncing .rig { animation: boing 0.36s ease-in-out infinite; }
+.horse.idle.bouncing .rig { transform: translateY(-6px); }
+.horse.bouncing .shadow { transform-box: fill-box; transform-origin: 50% 50%; }
+.horse.running.bouncing .shadow { animation: squash 0.36s ease-in-out infinite; }
+.horse .kite { animation: kitebob 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.horse .glow { animation: twinkle 1.4s ease-in-out infinite; }
+.horse .gems circle, .horse .gems path { animation: twinkle 1.1s ease-in-out infinite; }
+.tcard.prop { background-color: #eef7ff; background-image: radial-gradient(#cfe4ff 1px, transparent 1.2px); }
+.tcard.prop.on { background: var(--sun); }
+.prop-tag { font-style: normal; font: 700 11.5px var(--head); color: #2d5fa8; text-transform: uppercase; letter-spacing: 0.05em; }
+.countdown-bubble.waiting { background: #9aa7b8; animation: none; font-size: 40px; }
+@keyframes glide { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(3px) rotate(-1.2deg); } }
+@keyframes glideBody { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1px); } }
+@keyframes spray { 0% { transform: translateX(0) scale(0.6); opacity: 0.95; } 100% { transform: translateX(-10px) translateY(-5px) scale(1.4); opacity: 0; } }
+@keyframes boing { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(-14px); } }
+@keyframes squash { 0%, 100% { transform: scale(1); opacity: 0.18; } 50% { transform: scale(0.75); opacity: 0.1; } }
+@keyframes kitebob { 0%, 100% { transform: translate(0, 0) rotate(-4deg); } 50% { transform: translate(-2px, -3px) rotate(5deg); } }
+
+/* snow */
+.fx.snow { overflow: hidden; }
+.snow-layer { position: absolute; inset: -100% 0 0 0; background-repeat: repeat; }
+.snow-layer.far { background-image: radial-gradient(circle, #fff 1.2px, transparent 1.8px), radial-gradient(circle, #fff 1px, transparent 1.6px); background-size: 60px 60px, 90px 90px; background-position: 0 0, 30px 40px; opacity: 0.8; animation: snowfall 9s linear infinite; }
+.snow-layer.near { background-image: radial-gradient(circle, #fff 2.2px, transparent 2.8px), radial-gradient(circle, #fff 1.8px, transparent 2.4px); background-size: 120px 120px, 170px 170px; background-position: 20px 10px, 80px 70px; animation: snowfall 6s linear infinite; }
+.sky.w-snow { background: linear-gradient(#b9c8d8, #e3ebf3); }
+@keyframes snowfall { from { transform: translate(0, 0); } to { transform: translate(-40px, 50%); } }
+.sky.w-snow ~ .hills { filter: saturate(0.25) brightness(1.25); }
+.sky.w-snow ~ .crowd, .sky.w-snow ~ .bunting { filter: saturate(0.8) brightness(1.05); }
+
+/* Sign-up dialog */
+.dialog-back { position: fixed; inset: 0; background: rgba(40, 28, 18, 0.45); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.dialog { background: #fffaf0; border: 3px solid #3b2a1a; border-radius: 18px; max-width: 380px; width: 100%; padding: 20px 22px; text-align: center; box-shadow: 0 10px 0 rgba(59, 42, 26, 0.25); }
+.dialog h3 { margin: 4px 0 8px; }
+.dialog p { margin: 0 0 16px; }
+.dialog-emoji { font-size: 40px; line-height: 1; }
+.row.center { justify-content: center; flex-wrap: wrap; }
+
+/* Google sign-in button, light theme per Google's branding guidelines */
+.gsi-button { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 20px; font-family: Roboto, Arial, sans-serif; font-weight: 500; font-size: 14px; letter-spacing: 0.25px; text-decoration: none; white-space: nowrap; cursor: pointer; box-shadow: none; }
+.gsi-button:hover { background: #f8f9fa; box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15); }
+.gsi-button .gsi-logo { width: 20px; height: 20px; flex: none; }
+
+/* Cards a horse keeps from a streak */
+.field.streak > span:first-child { color: #c2410c; }
+.tcard.kept { border: 2.5px dashed var(--ink); box-shadow: 2px 2px 0 var(--ink); background-color: #fff1e0; background-image: radial-gradient(#ffd7a8 1px, transparent 1.2px); }
+.tcard.kept.prop { background-color: #ffe9d1; }
+
+/* Guests: a nudge to sign in beside their level */
+.level-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.level-signin { font-size: 12.5px; font-weight: 700; color: #1a73e8; text-decoration: underline; text-transform: none; letter-spacing: 0; }
+.entrants li.bot { opacity: 0.6; }
+
+/* In-game Stripe checkout for the carrot pack */
+.embedded-checkout { margin-top: 12px; border-radius: 12px; overflow: hidden; background: #fff; border: 1px solid rgba(0, 0, 0, 0.12); }
+.embedded-checkout .embedded-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(0, 0, 0, 0.04); color: #222; }
+
+.embedded-checkout .embedded-body { display: grid; gap: 12px; padding: 14px 12px; }
+.embedded-checkout .embedded-actions { display: flex; gap: 8px; }
+.embedded-checkout .embedded-actions .primary { flex: 1; }
+.lobby .host { margin: 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .lobby .host p { margin: 0; }
+
+/* Pony up is its own tab, closed at first, like Connect your agent. */
+.ponytab { margin-top: 12px; border-top: 2px dashed rgba(0,0,0,.12); padding-top: 10px; }
+.ponytab summary { cursor: pointer; font-family: var(--head); font-weight: 600; font-size: 17px; }
+.ponytab .builder { margin-top: 10px; border-top: 0; padding-top: 0; }
+.entered.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

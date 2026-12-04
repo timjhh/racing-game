@@ -1,5 +1,5 @@
 // Shapes of the API responses the client uses.
-export type TraitCard = { id: string; name: string; text: string };
+export type TraitCard = { id: string; name: string; text: string; prop?: true; emoji?: string };
 export type CardView = {
   raceId: number;
   name: string;
@@ -7,48 +7,61 @@ export type CardView = {
   going: string;
   weather: { id: string; text: string };
   twist: { id: string; name: string; text: string };
-  draft: TraitCard[];
 };
+export type Look = { hat?: string; mane?: string; cloth?: string };
 export type Stats = { grit: number; whimsy: number; spirit: number };
 export type BuildIn = {
   name: string; silk: string; trim: string; coat?: number; stats: Stats; trait: string;
   style: "Front-runner" | "Stalker" | "Closer"; plan: [1 | 2 | 3, 1 | 2 | 3, 1 | 2 | 3];
 };
 export type Rules = {
-  entryFee: number; prizes: number[]; minForPrizes: number; maxField: number;
+  entryFee: number; xp: { race: number; place: number[] }; fieldSize: number; maxField: number;
   statBase: number; statMax: number; statPoints: number;
   stats: { key: keyof Stats; name: string; text: string }[];
   styles: { name: string; text: string }[];
   efforts: { value: number; name: string }[];
+  packs: { id: "card" | "crypto"; cents: number; carrots: number; label: string; pays: string }[];
+  cosmetics: { id: string; slot: "hat" | "mane" | "cloth"; name: string; price: number; emoji: string }[];
+  badges: { id: string; name: string; emoji: string; text: string }[];
 };
 export type GameState = {
   now: number;
-  config: { raceInterval: number; raceWindow: number; entryLock: number; sharedStore: boolean };
+  config: { lobbyTime: number; raceWindow: number; entryLock: number; sharedStore: boolean };
   rules: Rules;
   live: { raceId: number; postTime: number; card: CardView } | null;
   lobby: {
-    raceId: number; postTime: number; closesAt: number; open: boolean; card: CardView;
-    entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; you: boolean }[];
-    myEntry: BuildIn | null;
+    raceId: number; postTime: number | null; closesAt: number | null; open: boolean; card: CardView; myDraft: TraitCard[];
+    entrants: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; you: boolean; bot?: boolean }[];
+    host: { owner: string; name: string; you: boolean } | null;
+    myEntry: (BuildIn & { look?: Look; carried?: string[] }) | null;
   } | null;
-  nextPost: number;
+  nextPost: number | null;
   last: {
     raceId: number; card: CardView; exhibition: boolean;
-    order: { name: string; owner: string; silk: string; trim: string; coat?: number; pacer: boolean; time: number; you: boolean }[];
+    order: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; time: number; you: boolean }[];
   };
+  payments: { card: boolean; publishableKey?: string | null; crypto: boolean; cryptoNetwork: "stripe-live" | "stripe-sandbox" | "testnet" | null; testMode: boolean; google: boolean };
   player: {
     nickname: string; balance: number;
-    history: { raceId: number; horse: string; status: string; place?: number; field?: number; prize?: number; exhibition?: boolean }[];
-    totals: { races: number; wins: number; podiums: number; prizes: number };
-    canClaimAllowance: boolean;
+    history: {
+      raceId: number; horse: string; status: string; place?: number; field?: number; prize?: number; exhibition?: boolean;
+      fee?: number; trophy?: "gold" | "silver" | "bronze"; xp?: number;
+    }[];
+    totals: { races: number; wins: number; podiums: number; prizes: number; xp?: number; gold?: number; silver?: number; bronze?: number; bestStreak?: number };
     lastBuild: BuildIn | null;
+    signupCarrots: number; owned: string[]; look: Look; badges: { id: string; at: number }[];
+    xp: number; level: number; levelFloor: number; levelNext: number;
+    streak: { races: number; cards: TraitCard[] } | null;
+    payId: string | null;
+    agents: { id: string; name: string; at: number }[];
+    google: { name: string | null; email: string | null } | null;
   };
-  leaderboard: { nickname: string; balance: number }[];
+  leaderboard: { nickname: string; xp: number; wins: number }[];
 };
 export type RaceData = {
   raceId: number; postTime: number; raceWindow: number; frameStep: number; exhibition: boolean; card: CardView;
   empty?: boolean;
-  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; pacer: boolean; you: boolean; stats: Stats; trait: string; style: string; plan: string[] }[];
+  runners: { name: string; owner: string; silk: string; trim: string; coat?: number; look?: Look; pacer: boolean; you: boolean; stats: Stats; trait: string; cards?: number; prop: string | null; props?: string[]; style: string; plan: string[] }[];
   frames: number[][]; energy: number[][];
   events: { t: number; lane: number; kind: string; text: string }[];
   order: number[]; times: number[]; duration: number;
