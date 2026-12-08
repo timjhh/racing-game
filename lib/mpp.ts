@@ -20,6 +20,12 @@ import { isMainSite } from "./site";
 // The live Stripe profile that receives 1 cent payments on paddockrush.com (public: stripe.com/@sealabs).
 const MAIN_LIVE_PROFILE = "profile_61VrjqLgLtvD9yiCMA6VrjqKRRSQRssaQ94AWz3WqCSu";
 const profileId = () => stripeEnv("PROFILE_ID") || (isMainSite && isLive() ? MAIN_LIVE_PROFILE : "");
+
+// Link packs for agents: 50 cents for 5,000 carrots, paid with a Shared Payment Token over MPP. An agent with a
+// Link agent wallet (cards, bank or a Link balance) gets the token from Link, and the player approves it there.
+// Using Shared Payment Tokens means agreeing to Stripe's agentic commerce seller terms, which is the account
+// owner's call, so this stays off until they turn it on. Card payments can't go below 50 cents.
+export const LINK_PACKS_ON = false;
 import { sqlRows, tablePrefix } from "./store";
 
 /** A test-network address with no key kept anywhere: test dollars paid to it are simply gone. */
@@ -63,7 +69,7 @@ async function build(mode: Exclude<MppMode, null>) {
       (await stripe.findOrCreateDepositAddress(client, "tempo"));
     methods = stripe
       .create({ client, networkId: profileId(), livemode: live, store, depositAddresses: { tempo: address } })
-      .defaultMethods({ exclude: ["spt"] });
+      .defaultMethods({ exclude: LINK_PACKS_ON ? [] : ["spt"] });
     seed = key;
   } else {
     methods = tempo.charge({ testnet: true, recipient: TESTNET_RECIPIENT, currencies: [TEMPO_TESTNET.pathUsd], store });
@@ -97,6 +103,30 @@ export function mpp(): Promise<Handlers | null> {
 }
 
 export const MAX_PACKS = 100;
+
+/** Whether agents can pay for a Link pack right now (only with Stripe behind MPP, and only once switched on). */
+export function linkPacksOn() {
+  const mode = mppMode();
+  return LINK_PACKS_ON && (mode === "stripe-live" || mode === "stripe-sandbox");
+}
+
+/** The 50 cent Link pack: one per payment. */
+export function linkOrder() {
+  const { cents, carrots } = PACKS.card;
+  return { packs: 1, cents, amount: (cents / 100).toFixed(2), carrots };
+}
+
+type ChargeOpts = { amount: string; description: string };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ChargeFn = (o: ChargeOpts) => (input: any) => Promise<any>;
+
+/** The charge handler for one way of paying: stablecoin (tempo) or a Link Shared Payment Token (stripe). */
+export function chargeFor(m: unknown, pay: "crypto" | "link"): ChargeFn {
+  const x = m as Record<string, { charge?: ChargeFn } | undefined>;
+  const fn = pay === "link" ? x.stripe?.charge : x.tempo?.charge;
+  if (!fn) throw new Error(pay === "link" ? "Link packs aren't set up on this server." : "1 cent packs aren't set up on this server.");
+  return fn;
+}
 
 /** The price and carrots for `packs` 1 cent packs (1 to 100), or null for a bad count. */
 export function cryptoOrder(packs: unknown) {

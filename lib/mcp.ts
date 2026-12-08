@@ -6,7 +6,7 @@ import { SILKS, ENTRY_FEE, levelFor } from "./data";
 import type { Build } from "./engine";
 import { creditCarrots, enter, getResult, loadPlayer, uidForPayId, withdraw } from "./game";
 import { playerForToken, redeemLinkCode } from "./agents";
-import { MAX_PACKS, cryptoOrder, mpp, mppMode } from "./mpp";
+import { MAX_PACKS, chargeFor, cryptoOrder, linkOrder, linkPacksOn, mpp, mppMode } from "./mpp";
 import { ENTRY_LOCK, LOBBY_TIME, getCard, getDraft, nowSec, schedule } from "./schedule";
 import { Player, store } from "./store";
 import { cardView, draftView, rules } from "./views";
@@ -79,8 +79,8 @@ const TOOLS = [
   {
     name: "buy_carrots",
     title: "Buy carrots",
-    description: `Buy carrots for the linked player, or for any player by their public pay id. 1 cent per 100 carrots, paid over MPP in stablecoin on Tempo. packs: 1 to ${MAX_PACKS} (100 carrots each).`,
-    inputSchema: { type: "object", properties: { ...tokenProp, packs: { type: "integer", minimum: 1, maximum: MAX_PACKS, default: 1 }, to: { type: "string", description: "A player's public pay id, to buy for them without a token." } } },
+    description: `Buy carrots for the linked player, or for any player by their public pay id. Two ways to pay, both over MPP: pay "crypto" (default) is 1 cent per 100 carrots in stablecoin on Tempo, packs 1 to ${MAX_PACKS}; pay "link" is one 50 cent pack of 5,000 carrots paid with a Shared Payment Token from a Link agent wallet (card, bank or Link balance), when the server has it on.`,
+    inputSchema: { type: "object", properties: { ...tokenProp, pay: { type: "string", enum: ["crypto", "link"], default: "crypto" }, packs: { type: "integer", minimum: 1, maximum: MAX_PACKS, default: 1, description: "Only for pay crypto." }, to: { type: "string", description: "A player's public pay id, to buy for them without a token." } } },
     annotations: { openWorldHint: true },
   },
 ];
@@ -203,7 +203,9 @@ async function callTool(name: string, args: Record<string, unknown>, req: Reques
 async function buyCarrots(rpc: Rpc, args: Record<string, unknown>, req: Request): Promise<RpcOut> {
   const handlers = await mpp().catch(() => null);
   if (!handlers) return toolResult(rpc, "1 cent packs aren't set up on this server yet.", true);
-  const order = cryptoOrder(args.packs);
+  const pay = args.pay === "link" ? "link" : "crypto";
+  if (pay === "link" && !linkPacksOn()) return toolResult(rpc, "Link packs aren't on yet. Use the 1 cent packs.", true);
+  const order = pay === "link" ? linkOrder() : cryptoOrder(args.packs);
   if (!order) return toolResult(rpc, `packs must be a whole number from 1 to ${MAX_PACKS}.`, true);
   let uid: string | null = null;
   const tok = args.token ?? bearer(req);
@@ -211,12 +213,12 @@ async function buyCarrots(rpc: Rpc, args: Record<string, unknown>, req: Request)
   else if (typeof args.to === "string") uid = await uidForPayId(args.to);
   if (!uid) return toolResult(rpc, tok ? "That agent token isn't linked to a player any more." : "Pass a token from link_player, or a player's pay id as to.", true);
 
-  const result = await handlers.mcp.charge({ amount: order.amount, description: `Paddock Rush: ${order.carrots.toLocaleString("en-US")} carrots` })(rpc as never);
+  const result = await chargeFor(handlers.mcp, pay)({ amount: order.amount, description: `Paddock Rush: ${order.carrots.toLocaleString("en-US")} carrots` })(rpc as never);
   if (result.status === 402) return result.challenge as unknown as RpcOut;
   const cred = mcpTransport.getCredential(rpc as never) as { challenge: { id: string } } | null;
-  const credited = cred ? await creditCarrots(uid, order.carrots, `mpp:${cred.challenge.id}`, "mcp") : false;
+  const credited = cred ? await creditCarrots(uid, order.carrots, `mpp:${cred.challenge.id}`, pay === "link" ? "mcp-link" : "mcp") : false;
   const p = await loadPlayer(uid);
-  const data = { bought: credited ? order.carrots : 0, paid: `$${order.amount}`, network: mppMode(), player: p.nickname, carrots: p.balance };
+  const data = { bought: credited ? order.carrots : 0, paid: `$${order.amount}`, network: pay === "link" ? "link" : mppMode(), player: p.nickname, carrots: p.balance };
   return result.withReceipt({ jsonrpc: "2.0", id: rpc.id ?? null, result: { content: [{ type: "text", text: JSON.stringify(data, null, 2) }], structuredContent: data } } as never) as unknown as RpcOut;
 }
 
