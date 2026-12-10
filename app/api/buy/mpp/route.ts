@@ -4,16 +4,11 @@ import { chargeFor, cryptoOrder, linkOrder, linkPacksOn, mpp } from "@/lib/mpp";
 
 export const dynamic = "force-dynamic";
 
-// A short, safe reason the payment setup failed: Stripe's error type and code, or the first words of the message
-// with anything that looks like a key or address taken out.
+// A short, safe reason the payment setup failed: Stripe's error type, code and status only (its message can name
+// the key and the account, so it stays out).
 function setupProblem(e: unknown) {
-  const x = e as { type?: string; code?: string; statusCode?: number; message?: string };
-  const msg = String(x?.message ?? e)
-    .replace(/\b(sk|rk|pk|whsec)_[A-Za-z0-9_*]+/g, "[key]")
-    .replace(/0x[0-9a-fA-F]{6,}/g, "[address]")
-    .replace(/https?:\/\/\S+/g, "[url]")
-    .slice(0, 160);
-  return [x?.type, x?.code, x?.statusCode, msg].filter(Boolean).join(" · ");
+  const x = e as { type?: string; code?: string; statusCode?: number };
+  return [x?.type, x?.code, x?.statusCode].filter(Boolean).join(" · ") || "setup failed";
 }
 
 // 1 cent packs over MPP. Any MPP client (the game's own wallet, an agent, `npx mppx`) can buy carrots for a
