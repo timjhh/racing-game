@@ -15,7 +15,7 @@ import { createHash, createHmac, randomBytes } from "crypto";
 import { Mppx, Store, Transport, stripe, tempo } from "mppx/server";
 import { PACKS } from "./data";
 import { isLive, stripeEnv, stripeKey } from "./payments";
-import { isMainSite } from "./site";
+import { LINK_PACKS_FOR_AGENTS, isMainSite } from "./site";
 
 // The live Stripe profile that receives 1 cent payments on paddockrush.com (public: stripe.com/@sealabs).
 const MAIN_LIVE_PROFILE = "profile_61VrjqLgLtvD9yiCMA6VrjqKRRSQRssaQ94AWz3WqCSu";
@@ -24,8 +24,9 @@ const profileId = () => stripeEnv("PROFILE_ID") || (isMainSite && isLive() ? MAI
 // Link packs for agents: 50 cents for 5,000 carrots, paid with a Shared Payment Token over MPP. An agent with a
 // Link agent wallet (cards, bank or a Link balance) gets the token from Link, and the player approves it there.
 // Using Shared Payment Tokens means agreeing to Stripe's agentic commerce seller terms, which is the account
-// owner's call, so this stays off until they turn it on. Card payments can't go below 50 cents.
-export const LINK_PACKS_ON = false;
+// owner's call. Tim switched it on for the test site on Dec 10; paddockrush.com waits for his separate yes.
+// Card payments can't go below 50 cents.
+export const LINK_PACKS_ON = LINK_PACKS_FOR_AGENTS;
 import { sqlRows, tablePrefix } from "./store";
 
 /** A test-network address with no key kept anywhere: test dollars paid to it are simply gone. */

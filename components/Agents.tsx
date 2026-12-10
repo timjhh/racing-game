@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { GameState } from "./types";
+import { LINK_PACKS_FOR_AGENTS } from "@/lib/site";
 
 // Connect an AI agent: the player gets a one-time code here, their agent links itself through the MCP
 // server, and can then buy carrots and enter races for them. Unlink any time.
@@ -52,7 +53,7 @@ export default function Agents({ state, refresh }: { state: GameState; refresh: 
   return (
     <details className="panel agents" id="agents">
       <summary>🤖 Connect your agent</summary>
-      <p className="muted small">Let an AI agent buy carrots and enter races for you, while you watch and race here. Agents pay 1¢ per 100 carrots from their own crypto wallet.</p>
+      <p className="muted small">Let an AI agent buy carrots and enter races for you, while you watch and race here. Agents pay 1¢ per 100 carrots from their own crypto wallet{LINK_PACKS_FOR_AGENTS ? ", or 50¢ for 5,000 carrots from a Link wallet (card, bank or Link balance)" : ""}.</p>
       {code && left > 0 ? (
         <div className="link-code">
           <div className="code-big">{code.code}</div>
