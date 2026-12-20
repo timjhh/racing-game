@@ -8,3 +8,8 @@ export const isMainSite = SITE === "main";
 
 /** Agents can pay for a 50 cent Link pack with a Link wallet (Shared Payment Tokens). On for the test site only, for now. */
 export const LINK_PACKS_FOR_AGENTS = !isMainSite;
+
+/** The one address Google sign-in is registered for on each site. Sign-ins started anywhere else (the Vercel
+ *  project's own vercel.app address, a deployment's address, www) move here first, because Google refuses a
+ *  callback address it doesn't know. SITE_HOST overrides it. */
+export const SITE_HOST = process.env.SITE_HOST || (isMainSite ? "paddockrush.com" : "racing-game-test.vercel.app");
