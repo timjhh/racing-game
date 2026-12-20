@@ -5,3 +5,9 @@ import site from "../site.json";
 
 export const SITE: "main" | "test" = site.site === "main" ? "main" : "test";
 export const isMainSite = SITE === "main";
+
+
+/** The one address Google sign-in is registered for on each site. Sign-ins started anywhere else (the Vercel
+ *  project's own vercel.app address, a deployment's address, www) move here first, because Google refuses a
+ *  callback address it doesn't know. SITE_HOST overrides it. */
+export const SITE_HOST = process.env.SITE_HOST || (isMainSite ? "paddockrush.com" : "racing-game-test.vercel.app");
