@@ -66,6 +66,9 @@ export interface Store {
   /** Permanently claim a key (e.g. a payment id) for a uid. True only for the first claim. */
   claimLink(key: string, uid: string): Promise<boolean>;
   deleteLink(key: string): Promise<void>;
+  /** Keep a short trail of errors (server and browser) so outages can be traced afterwards. */
+  addLog(text: string): Promise<void>;
+  getLogs(n: number): Promise<{ at: number; text: string }[]>;
 }
 
 const xpOf = (p: Player) => p.totals.xp ?? 0;
@@ -76,6 +79,7 @@ const xpOf = (p: Player) => p.totals.xp ?? 0;
 const PREFIX = /^[a-z_]{1,20}$/.test(process.env.RG_TABLE_PREFIX ?? "") ? process.env.RG_TABLE_PREFIX! : isMainSite ? "rg" : "rgtest";
 
 const CHAT_KEEP = 200;
+const LOG_KEEP = 300;
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
 class MemoryStore implements Store {
@@ -134,6 +138,14 @@ class MemoryStore implements Store {
     if (this.links.has(key)) return false;
     this.links.set(key, uid);
     return true;
+  }
+  logs: { at: number; text: string }[] = [];
+  async addLog(text: string) {
+    this.logs.push({ at: Date.now() / 1000, text });
+    if (this.logs.length > LOG_KEEP) this.logs = this.logs.slice(-LOG_KEEP);
+  }
+  async getLogs(n: number) {
+    return this.logs.slice(-n).reverse();
   }
   async deleteLink(key: string) {
     this.links.delete(key);
@@ -208,6 +220,14 @@ class RedisStore implements Store {
   async claimLink(key: string, uid: string) {
     return (await this.cmd<string | null>("SET", `${PREFIX}:link:${key}`, uid, "NX")) === "OK";
   }
+  async addLog(text: string) {
+    await this.cmd("LPUSH", `${PREFIX}:logs`, JSON.stringify({ at: Date.now() / 1000, text }));
+    await this.cmd("LTRIM", `${PREFIX}:logs`, 0, LOG_KEEP - 1);
+  }
+  async getLogs(n: number) {
+    const raw = await this.cmd<string[]>("LRANGE", `${PREFIX}:logs`, 0, n - 1);
+    return raw.map((x) => JSON.parse(x) as { at: number; text: string });
+  }
   async deleteLink(key: string) {
     await this.cmd("DEL", `${PREFIX}:link:${key}`);
   }
@@ -247,6 +267,7 @@ class PgStore implements Store {
           `CREATE TABLE IF NOT EXISTS ${PREFIX}_chat (id bigserial PRIMARY KEY, data text NOT NULL)`,
           `CREATE TABLE IF NOT EXISTS ${PREFIX}_flags (key text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())`,
           `CREATE TABLE IF NOT EXISTS ${PREFIX}_links (key text PRIMARY KEY, uid text NOT NULL)`,
+          `CREATE TABLE IF NOT EXISTS ${PREFIX}_logs (id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), data text NOT NULL)`,
         ])
           await this.raw(ddl);
       })().catch((e) => {
@@ -297,6 +318,15 @@ class PgStore implements Store {
     const rows = await this.q(`INSERT INTO ${PREFIX}_flags (key) VALUES ($1) ON CONFLICT (key) DO NOTHING RETURNING key`, [key]);
     if (Math.random() < 0.02) await this.q(`DELETE FROM ${PREFIX}_flags WHERE created_at < now() - interval '3 days'`);
     return rows.length === 1;
+  }
+  async addLog(text: string) {
+    const rows = await this.q(`INSERT INTO ${PREFIX}_logs (data) VALUES ($1) RETURNING id`, [text]);
+    const id = Number(rows[0][0]);
+    if (id % 50 === 0) await this.q(`DELETE FROM ${PREFIX}_logs WHERE id <= $1`, [id - LOG_KEEP]);
+  }
+  async getLogs(n: number) {
+    const rows = await this.q(`SELECT extract(epoch from at), data FROM ${PREFIX}_logs ORDER BY id DESC LIMIT $1`, [n]);
+    return rows.map((r) => ({ at: Number(r[0]), text: r[1] ?? "" }));
   }
   async deleteLink(key: string) {
     await this.q(`DELETE FROM ${PREFIX}_links WHERE key = $1`, [key]);

@@ -7,6 +7,7 @@ import { CarrotShop, Progress, TackShop } from "./Shop";
 import Agents from "./Agents";
 import SignupDialog from "./SignupDialog";
 import GoogleButton from "./GoogleButton";
+import Safe, { reportClientError } from "./Safe";
 import { ChatMessage, GameState, fmtClock, ordinal } from "./types";
 
 export default function Game() {
@@ -36,6 +37,7 @@ export default function Game() {
     try {
       const t0 = Date.now();
       const r = await fetch("/api/state", { cache: "no-store" });
+      if (!r.ok) throw new Error(`state ${r.status}`);
       const d = (await r.json()) as GameState;
       const t1 = Date.now();
       // Keep the clock estimate from the quickest of the last few round trips, so network jitter
@@ -48,6 +50,24 @@ export default function Game() {
     } catch {
       setError("Lost connection to the track. Retrying…");
     }
+  }, []);
+
+  // Report crashes outside React (timers, sound, animation) once each, so outages can be traced.
+  useEffect(() => {
+    const seen = new Set<string>();
+    const onErr = (e: ErrorEvent | PromiseRejectionEvent) => {
+      const err = "reason" in e ? e.reason : e.error ?? e.message;
+      const key = String(err instanceof Error ? err.message : err);
+      if (seen.has(key) || seen.size > 5) return;
+      seen.add(key);
+      reportClientError("window", err);
+    };
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onErr);
+    return () => {
+      window.removeEventListener("error", onErr);
+      window.removeEventListener("unhandledrejection", onErr);
+    };
   }, []);
 
   useEffect(() => {
@@ -73,12 +93,12 @@ export default function Game() {
     }
   }, []);
 
-  if (!state) return <Loader />;
+  if (!state) return <Loader trouble={!!error} />;
 
   return (
     <div className="app">
       {!loaderGone && <Loader leaving={ready} />}
-      <Header state={state} offset={offset} refresh={refresh} sound={sound} setSound={setSound} />
+      <Safe name="header"><Header state={state} offset={offset} refresh={refresh} sound={sound} setSound={setSound} /></Safe>
       {error && <div className="notice">{error}</div>}
       {flash && <div className="notice" onClick={() => setFlash(null)}>{flash}</div>}
       {!state.config.sharedStore && (
@@ -86,22 +106,22 @@ export default function Game() {
       )}
       <main className="layout">
         <section className="main-col">
-          <Scene state={state} offset={offset} sound={sound} />
+          <Safe name="race"><Scene state={state} offset={offset} sound={sound} /></Safe>
           {state.lobby ? (
-            <PonyUp key={state.lobby.raceId} state={state} offset={offset} refresh={refresh} />
+            <Safe key={state.lobby.raceId} name="lobby"><PonyUp state={state} offset={offset} refresh={refresh} /></Safe>
           ) : (
             <div className="panel notice">🏇 They&apos;re racing! The lobby for the next race opens the moment this one finishes.</div>
           )}
-          <CarrotShop state={state} refresh={refresh} />
-          <Agents state={state} refresh={refresh} />
-          <TackShop state={state} refresh={refresh} />
-          <HowToPlay state={state} />
+          <Safe name="carrot shop"><CarrotShop state={state} refresh={refresh} /></Safe>
+          <Safe name="agents"><Agents state={state} refresh={refresh} /></Safe>
+          <Safe name="tack shop"><TackShop state={state} refresh={refresh} /></Safe>
+          <Safe name="how to play"><HowToPlay state={state} /></Safe>
         </section>
         <aside className="side-col">
-          <Chat />
-          <Progress state={state} />
-          <MyRaces state={state} />
-          <Leaderboard state={state} />
+          <Safe name="chat"><Chat /></Safe>
+          <Safe name="progress"><Progress state={state} /></Safe>
+          <Safe name="my races"><MyRaces state={state} /></Safe>
+          <Safe name="leaderboard"><Leaderboard state={state} /></Safe>
         </aside>
       </main>
       <footer className="muted small">{state.payments.testMode ? "Test mode: carrot packs use Stripe's sandbox, so no real money moves. " : ""}Races award trophies, badges and xp. Carrots can&apos;t be cashed out.</footer>
