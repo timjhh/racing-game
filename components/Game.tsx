@@ -173,15 +173,29 @@ function Chat() {
   const last = useRef(0);
   const box = useRef<HTMLDivElement>(null);
 
+  const polling = useRef(false);
+  const sending = useRef(false);
+
+  // One poll at a time. Sending used to start a poll while the 2-second poll was still out, and both
+  // brought back the new message, so it showed twice. Messages are also kept unique by id.
   const poll = useCallback(async () => {
+    if (polling.current) return;
+    polling.current = true;
     try {
       const r = await fetch(`/api/chat?after=${last.current}`, { cache: "no-store" });
       const d = (await r.json()) as { messages: ChatMessage[] };
-      if (d.messages.length) {
-        last.current = d.messages[d.messages.length - 1].id;
-        setMsgs((m) => [...m, ...d.messages].slice(-150));
+      const fresh = d.messages.filter((m) => m.id > last.current);
+      if (fresh.length) {
+        last.current = fresh[fresh.length - 1].id;
+        setMsgs((m) => {
+          const seen = new Set(m.map((x) => x.id));
+          return [...m, ...fresh.filter((x) => !seen.has(x.id))].slice(-150);
+        });
       }
-    } catch {}
+    } catch {
+    } finally {
+      polling.current = false;
+    }
   }, []);
 
   useEffect(() => {
@@ -194,12 +208,19 @@ function Chat() {
   }, [msgs.length]);
 
   async function send() {
-    if (!text.trim()) return;
-    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-    const d = await r.json();
-    if (!d.ok) return setErr(d.error);
-    setErr(null);
-    setText("");
+    if (!text.trim() || sending.current) return;
+    sending.current = true;
+    try {
+      const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      const d = await r.json();
+      if (!d.ok) return setErr(d.error);
+      setErr(null);
+      setText("");
+    } catch {
+      setErr("Couldn't send that. Try again.");
+    } finally {
+      sending.current = false;
+    }
     poll();
   }
 
@@ -216,7 +237,7 @@ function Chat() {
         ))}
       </div>
       <div className="row">
-        <input value={text} maxLength={280} placeholder="Talk to the rail…" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
+        <input value={text} maxLength={280} placeholder="Talk to the rail…" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.repeat) { e.preventDefault(); send(); } }} />
         <button onClick={send}>Send</button>
       </div>
       {err && <div className="muted small">{err}</div>}
